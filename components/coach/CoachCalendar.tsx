@@ -140,7 +140,7 @@ export default function CoachCalendar({
             {todays.map((e) => (
               <div
                 key={e.id}
-                className="flex items-center justify-between gap-3 rounded border border-off-white/10 bg-black/20 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded border border-off-white/10 bg-black/20 px-3 py-2"
               >
                 <div className="font-body text-sm">
                   <strong>{sessionName(e)}</strong>
@@ -194,56 +194,58 @@ export default function CoachCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
-        {DOW.map((d) => (
-          <div key={d} className="px-1 py-1 font-body text-[11px] uppercase text-off-white/40">
-            {d}
-          </div>
-        ))}
-        {days.map((d) => {
-          const key = dateKey(d);
-          const outOfMonth = d.getMonth() !== view.getMonth();
-          const isToday = key === todayKey;
-          const list = byDate.get(key) ?? [];
-          return (
-            <div
-              key={key}
-              className={`min-h-[80px] rounded border p-1.5 ${
-                outOfMonth ? "border-off-white/5 opacity-40" : "border-off-white/10"
-              } ${isToday ? "border-iron-orange" : ""}`}
-            >
-              <div className={`font-mono text-xs ${isToday ? "text-iron-orange" : "text-off-white/70"}`}>
-                {d.getDate()}
-              </div>
-              <div className="mt-1 flex flex-col gap-0.5">
-                {list.slice(0, 3).map((e) => {
-                  const status = e.done ? "done" : key < todayKey ? "missed" : "upcoming";
-                  const color =
-                    status === "done"
-                      ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-                      : status === "missed"
-                      ? "border-red-400/40 bg-red-400/10 text-red-300"
-                      : "border-blue-400/40 bg-blue-400/10 text-blue-300";
-                  return (
-                    <button
-                      key={e.id}
-                      onClick={() => handleDeleteEntry(e)}
-                      className={`truncate rounded border px-1 py-0.5 text-left font-body text-[10px] ${color}`}
-                      title={sessionName(e)}
-                    >
-                      {sessionName(e)}
-                    </button>
-                  );
-                })}
-                {list.length > 3 && (
-                  <div className="font-body text-[10px] text-off-white/40">
-                    +{list.length - 3} more
-                  </div>
-                )}
-              </div>
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[640px] grid-cols-7 gap-1">
+          {DOW.map((d) => (
+            <div key={d} className="px-1 py-1 font-body text-[11px] uppercase text-off-white/40">
+              {d}
             </div>
-          );
-        })}
+          ))}
+          {days.map((d) => {
+            const key = dateKey(d);
+            const outOfMonth = d.getMonth() !== view.getMonth();
+            const isToday = key === todayKey;
+            const list = byDate.get(key) ?? [];
+            return (
+              <div
+                key={key}
+                className={`min-h-[80px] rounded border p-1.5 ${
+                  outOfMonth ? "border-off-white/5 opacity-40" : "border-off-white/10"
+                } ${isToday ? "border-iron-orange" : ""}`}
+              >
+                <div className={`font-mono text-xs ${isToday ? "text-iron-orange" : "text-off-white/70"}`}>
+                  {d.getDate()}
+                </div>
+                <div className="mt-1 flex flex-col gap-0.5">
+                  {list.slice(0, 3).map((e) => {
+                    const status = e.done ? "done" : key < todayKey ? "missed" : "upcoming";
+                    const color =
+                      status === "done"
+                        ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+                        : status === "missed"
+                        ? "border-red-400/40 bg-red-400/10 text-red-300"
+                        : "border-blue-400/40 bg-blue-400/10 text-blue-300";
+                    return (
+                      <button
+                        key={e.id}
+                        onClick={() => handleDeleteEntry(e)}
+                        className={`truncate rounded border px-1 py-0.5 text-left font-body text-[10px] ${color}`}
+                        title={sessionName(e)}
+                      >
+                        {sessionName(e)}
+                      </button>
+                    );
+                  })}
+                  {list.length > 3 && (
+                    <div className="font-body text-[10px] text-off-white/40">
+                      +{list.length - 3} more
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {showSchedule && (

@@ -324,89 +324,91 @@ function BuilderSection({
       {!rows.length ? (
         <p className="mt-2 font-body text-sm text-off-white/40">No exercises added yet.</p>
       ) : (
-        <table className="mt-2 w-full border-collapse font-body text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
-              <th className="border-b border-off-white/10 px-2 py-1.5">Category</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Exercise</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Sets</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Reps</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">WT</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Notes</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const ex = exById(row.exId);
-              const ci = catInfo(ex?.cat ?? "");
-              return (
-                <Fragment key={i}>
-                  <tr>
-                    <td className="whitespace-nowrap border-b border-off-white/10 px-2 py-1.5">
-                      <span
-                        className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
-                        style={{ backgroundColor: ci.color }}
-                      />
-                      {ci.label}
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <div className="font-body">{ex ? ex.name : "(deleted exercise)"}</div>
-                      <div className="font-mono text-[11px] text-off-white/40">
-                        {ex?.plane}
-                      </div>
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.sets}
-                        onChange={(e) => onUpdate(section, i, "sets", e.target.value)}
-                        className="w-12 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.reps}
-                        onChange={(e) => onUpdate(section, i, "reps", e.target.value)}
-                        className="w-14 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.wt}
-                        onChange={(e) => onUpdate(section, i, "wt", e.target.value)}
-                        className="w-14 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.notes}
-                        onChange={(e) => onUpdate(section, i, "notes", e.target.value)}
-                        className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <button
-                        onClick={() => onRemove(section, i)}
-                        className="text-off-white/40 hover:text-iron-orange"
-                        aria-label="Remove exercise"
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                  {withRest && i < rows.length - 1 && (
+        <div className="-mx-5 mt-2 overflow-x-auto px-5">
+          <table className="w-full min-w-[720px] border-collapse font-body text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
+                <th className="w-28 border-b border-off-white/10 px-2 py-1.5">Category</th>
+                <th className="w-48 border-b border-off-white/10 px-2 py-1.5">Exercise</th>
+                <th className="w-14 border-b border-off-white/10 px-2 py-1.5">Sets</th>
+                <th className="w-16 border-b border-off-white/10 px-2 py-1.5">Reps</th>
+                <th className="w-16 border-b border-off-white/10 px-2 py-1.5">WT</th>
+                <th className="w-32 border-b border-off-white/10 px-2 py-1.5">Notes</th>
+                <th className="border-b border-off-white/10 px-2 py-1.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const ex = exById(row.exId);
+                const ci = catInfo(ex?.cat ?? "");
+                return (
+                  <Fragment key={i}>
                     <tr>
-                      <td />
-                      <td colSpan={6} className="px-2 pb-2 font-body text-xs italic text-off-white/40">
-                        Rest: {row.rest || restFor}
+                      <td className="whitespace-nowrap border-b border-off-white/10 px-2 py-1.5">
+                        <span
+                          className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                          style={{ backgroundColor: ci.color }}
+                        />
+                        {ci.label}
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <div className="font-body">{ex ? ex.name : "(deleted exercise)"}</div>
+                        <div className="font-mono text-[11px] text-off-white/40">
+                          {ex?.plane}
+                        </div>
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.sets}
+                          onChange={(e) => onUpdate(section, i, "sets", e.target.value)}
+                          className="w-12 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.reps}
+                          onChange={(e) => onUpdate(section, i, "reps", e.target.value)}
+                          className="w-14 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.wt}
+                          onChange={(e) => onUpdate(section, i, "wt", e.target.value)}
+                          className="w-14 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.notes}
+                          onChange={(e) => onUpdate(section, i, "notes", e.target.value)}
+                          className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <button
+                          onClick={() => onRemove(section, i)}
+                          className="text-off-white/40 hover:text-iron-orange"
+                          aria-label="Remove exercise"
+                        >
+                          ✕
+                        </button>
                       </td>
                     </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                    {withRest && i < rows.length - 1 && (
+                      <tr>
+                        <td />
+                        <td colSpan={6} className="px-2 pb-2 font-body text-xs italic text-off-white/40">
+                          Rest: {row.rest || restFor}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <button
         onClick={onAdd}

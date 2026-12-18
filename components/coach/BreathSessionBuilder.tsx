@@ -252,54 +252,56 @@ export default function BreathSessionBuilder({
             <h3 className="mt-6 font-body text-xs uppercase tracking-wide text-off-white/40">
               Daily Practice
             </h3>
-            <table className="mt-2 w-full border-collapse font-body text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
-                  <th className="border-b border-off-white/10 px-2 py-1.5">Day</th>
-                  <th className="border-b border-off-white/10 px-2 py-1.5">Practice</th>
-                  <th className="border-b border-off-white/10 px-2 py-1.5">Drill ID</th>
-                  <th className="border-b border-off-white/10 px-2 py-1.5">Minutes</th>
-                  <th className="border-b border-off-white/10 px-2 py-1.5">Intensity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {draft.daily_practice.map((row, i) => (
-                  <tr key={row.day}>
-                    <td className="border-b border-off-white/10 px-2 py-1.5 font-mono text-off-white/60">
-                      {row.day}
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.practice}
-                        onChange={(e) => updateDailyPractice(i, "practice", e.target.value)}
-                        className="w-full rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.drillId}
-                        onChange={(e) => updateDailyPractice(i, "drillId", e.target.value)}
-                        className="w-20 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.minutes}
-                        onChange={(e) => updateDailyPractice(i, "minutes", e.target.value)}
-                        className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.intensity}
-                        onChange={(e) => updateDailyPractice(i, "intensity", e.target.value)}
-                        className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
+            <div className="-mx-5 overflow-x-auto px-5">
+              <table className="w-full min-w-[520px] border-collapse font-body text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
+                    <th className="w-14 border-b border-off-white/10 px-2 py-1.5">Day</th>
+                    <th className="border-b border-off-white/10 px-2 py-1.5">Practice</th>
+                    <th className="w-24 border-b border-off-white/10 px-2 py-1.5">Drill ID</th>
+                    <th className="w-20 border-b border-off-white/10 px-2 py-1.5">Minutes</th>
+                    <th className="w-20 border-b border-off-white/10 px-2 py-1.5">Intensity</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {draft.daily_practice.map((row, i) => (
+                    <tr key={row.day}>
+                      <td className="whitespace-nowrap border-b border-off-white/10 px-2 py-1.5 font-mono text-off-white/60">
+                        {row.day}
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.practice}
+                          onChange={(e) => updateDailyPractice(i, "practice", e.target.value)}
+                          className="w-full rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.drillId}
+                          onChange={(e) => updateDailyPractice(i, "drillId", e.target.value)}
+                          className="w-20 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.minutes}
+                          onChange={(e) => updateDailyPractice(i, "minutes", e.target.value)}
+                          className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.intensity}
+                          onChange={(e) => updateDailyPractice(i, "intensity", e.target.value)}
+                          className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             {status && <p className="mt-4 font-body text-sm text-off-white/70">{status}</p>}
 
@@ -368,88 +370,90 @@ function BuilderBlock({
       {!rows.length ? (
         <p className="mt-2 font-body text-sm text-off-white/40">No drills added yet.</p>
       ) : (
-        <table className="mt-2 w-full border-collapse font-body text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
-              <th className="border-b border-off-white/10 px-2 py-1.5">Slot</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Drill</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Rounds</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Target</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Rest (s)</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5">Notes</th>
-              <th className="border-b border-off-white/10 px-2 py-1.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const drill = drillById(row.drillId);
-              const pi = pillarInfo(drill?.pillar ?? "");
-              return (
-                <Fragment key={i}>
-                  <tr>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.slot}
-                        onChange={(e) => onUpdate(block, i, "slot", e.target.value)}
-                        placeholder="e.g. Breath pattern 1"
-                        className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <div className="font-body">
-                        <span
-                          className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
-                          style={{ backgroundColor: pi.color }}
+        <div className="-mx-5 mt-2 overflow-x-auto px-5">
+          <table className="w-full min-w-[820px] border-collapse font-body text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-off-white/40">
+                <th className="w-32 border-b border-off-white/10 px-2 py-1.5">Slot</th>
+                <th className="w-52 border-b border-off-white/10 px-2 py-1.5">Drill</th>
+                <th className="w-14 border-b border-off-white/10 px-2 py-1.5">Rounds</th>
+                <th className="w-36 border-b border-off-white/10 px-2 py-1.5">Target</th>
+                <th className="w-16 border-b border-off-white/10 px-2 py-1.5">Rest (s)</th>
+                <th className="w-32 border-b border-off-white/10 px-2 py-1.5">Notes</th>
+                <th className="border-b border-off-white/10 px-2 py-1.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const drill = drillById(row.drillId);
+                const pi = pillarInfo(drill?.pillar ?? "");
+                return (
+                  <Fragment key={i}>
+                    <tr>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.slot}
+                          onChange={(e) => onUpdate(block, i, "slot", e.target.value)}
+                          placeholder="e.g. Breath pattern 1"
+                          className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
                         />
-                        {drill ? drill.name : "(deleted drill)"}
-                      </div>
-                      <div className="font-mono text-[11px] text-off-white/40">
-                        {drill ? `${pi.label} · ${drill.minutes} min cat.` : ""}
-                      </div>
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.rounds}
-                        onChange={(e) => onUpdate(block, i, "rounds", e.target.value)}
-                        className="w-12 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.target}
-                        onChange={(e) => onUpdate(block, i, "target", e.target.value)}
-                        className="w-32 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.rest}
-                        onChange={(e) => onUpdate(block, i, "rest", e.target.value)}
-                        className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <input
-                        value={row.notes}
-                        onChange={(e) => onUpdate(block, i, "notes", e.target.value)}
-                        className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
-                      />
-                    </td>
-                    <td className="border-b border-off-white/10 px-2 py-1.5">
-                      <button
-                        onClick={() => onRemove(block, i)}
-                        className="text-off-white/40 hover:text-iron-orange"
-                        aria-label="Remove drill"
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <div className="font-body">
+                          <span
+                            className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                            style={{ backgroundColor: pi.color }}
+                          />
+                          {drill ? drill.name : "(deleted drill)"}
+                        </div>
+                        <div className="font-mono text-[11px] text-off-white/40">
+                          {drill ? `${pi.label} · ${drill.minutes} min cat.` : ""}
+                        </div>
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.rounds}
+                          onChange={(e) => onUpdate(block, i, "rounds", e.target.value)}
+                          className="w-12 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.target}
+                          onChange={(e) => onUpdate(block, i, "target", e.target.value)}
+                          className="w-32 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.rest}
+                          onChange={(e) => onUpdate(block, i, "rest", e.target.value)}
+                          className="w-16 rounded border border-off-white/20 bg-graphite px-1.5 py-1 font-mono text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <input
+                          value={row.notes}
+                          onChange={(e) => onUpdate(block, i, "notes", e.target.value)}
+                          className="w-28 rounded border border-off-white/20 bg-graphite px-1.5 py-1 text-off-white"
+                        />
+                      </td>
+                      <td className="border-b border-off-white/10 px-2 py-1.5">
+                        <button
+                          onClick={() => onRemove(block, i)}
+                          className="text-off-white/40 hover:text-iron-orange"
+                          aria-label="Remove drill"
+                        >
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <button
         onClick={onAdd}
