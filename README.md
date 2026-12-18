@@ -38,12 +38,15 @@ In the Supabase SQL editor, run, in order:
 2. `supabase/migrations/002_coaching_data.sql` — creates `clients`, `sessions`, `schedule`,
    and `exercise_videos`, their RLS policies, and the public `exercise-videos` storage
    bucket used for demo clip uploads.
+3. `supabase/migrations/003_breath_drill_videos.sql` — creates `breath_drill_videos`, its
+   RLS policies, and the public `breath-drill-videos` storage bucket for the breath library.
 
-Both migrations grant table access to the `authenticated` role explicitly. RLS policies
+All migrations grant table access to the `authenticated` role explicitly. RLS policies
 only control which *rows* a role can see — PostgREST also needs that table-level grant, or
 every request returns 401 regardless of how correct the policies are. If you ran an earlier
 version of these migrations and are seeing 401s on `users_profile`, `clients`, `sessions`,
-`schedule`, or `exercise_videos`, run this once in the SQL editor to patch it:
+`schedule`, `exercise_videos`, or `breath_drill_videos`, run this once in the SQL editor to
+patch it:
 
 ```sql
 grant usage on schema public to authenticated;
@@ -52,6 +55,7 @@ grant select, insert, update, delete on public.clients to authenticated;
 grant select, insert, update, delete on public.sessions to authenticated;
 grant select, insert, update, delete on public.schedule to authenticated;
 grant select, insert, update, delete on public.exercise_videos to authenticated;
+grant select, insert, update, delete on public.breath_drill_videos to authenticated;
 ```
 
 ### 4. Create accounts
@@ -90,9 +94,14 @@ Add the same two environment variables, then deploy.
 
 ## Features
 
-- **Video Library** (`/coach/library`) — the 127-exercise taxonomy (warm-up, lower body,
+- **Strength Library** (`/coach/library`) — the 127-exercise taxonomy (warm-up, lower body,
   push, pull, core, accessory, cardio), filterable by category. Coaches upload a demo clip
   per exercise to Supabase Storage; clips play back from a public URL.
+- **Breath Library** (`/coach/breath-library`) — a separate 43-drill breath-work taxonomy
+  (Assessment, Biomechanics, Biochemistry, Neurophysiology, Movement Freedom, Breath Bites
+  pillars), ported from the coach's breath-work workbook. Same browse/filter/upload UX as
+  the strength library, with a safety badge on breath-hold drills. Not wired into the
+  Session Builder — a standalone reference library for now.
 - **Clients** (`/coach/clients`) — add/delete roster entries with notes (injuries, goals,
   restrictions); each client has their own Overview, Session Builder, and Calendar.
 - **Session Builder** (`/coach/clients/[id]/builder`) — build a programme per client:

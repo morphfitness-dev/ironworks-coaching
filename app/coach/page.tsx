@@ -43,7 +43,13 @@ export default async function CoachDashboard() {
           href="/coach/library"
           className="rounded border border-off-white/20 px-4 py-2 font-heading uppercase tracking-wide text-off-white/80 transition hover:border-iron-orange hover:text-iron-orange"
         >
-          Video Library
+          Strength Library
+        </Link>
+        <Link
+          href="/coach/breath-library"
+          className="rounded border border-off-white/20 px-4 py-2 font-heading uppercase tracking-wide text-off-white/80 transition hover:border-iron-orange hover:text-iron-orange"
+        >
+          Breath Library
         </Link>
       </div>
     </>
