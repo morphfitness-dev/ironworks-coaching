@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { requireRole } from "@/lib/auth";
+import { phaseInfo } from "@/lib/data/exercises";
+
+export default async function ClientOverviewPage({
+  params,
+}: {
+  params: Promise<{ clientId: string }>;
+}) {
+  const { clientId } = await params;
+  const { supabase, user } = await requireRole("coach");
+
+  const { data: client } = await supabase
+    .from("clients")
+    .select("*")
+    .eq("id", clientId)
+    .eq("coach_id", user.id)
+    .single();
+
+  const { data: sessions } = await supabase
+    .from("sessions")
+    .select("id, name, phase, warmup, main, core")
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="rounded-lg border border-off-white/10 bg-black/20 p-5">
+        <h2 className="font-body text-xs uppercase tracking-wide text-off-white/40">Notes</h2>
+        <p className="mt-2 font-body text-sm text-off-white/80">
+          {client?.note || <span className="text-off-white/30">No notes on file.</span>}
+        </p>
+      </div>
+
+      <div>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-heading text-lg">Sessions</h2>
+          <Link
+            href={`/coach/clients/${clientId}/builder`}
+            className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white transition hover:opacity-90"
+          >
+            + Build a session
+          </Link>
+        </div>
+
+        {!sessions?.length ? (
+          <p className="font-body text-sm text-off-white/50">
+            No sessions yet for this client.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {sessions.map((s) => (
+              <Link
+                key={s.id}
+                href={`/coach/clients/${clientId}/builder?session=${s.id}`}
+                className="rounded-lg border border-off-white/10 bg-black/20 p-4 transition hover:border-iron-orange/60"
+              >
+                <h3 className="font-heading text-sm">{s.name}</h3>
+                <p className="mt-1 font-mono text-xs text-off-white/40">
+                  {phaseInfo(s.phase).label} ·{" "}
+                  {(s.warmup?.length ?? 0) + (s.main?.length ?? 0) + (s.core?.length ?? 0)}{" "}
+                  exercises
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <Link
+          href={`/coach/clients/${clientId}/calendar`}
+          className="font-body text-sm text-off-white/60 underline decoration-off-white/20 hover:text-iron-orange"
+        >
+          Go to {client?.name}&rsquo;s calendar →
+        </Link>
+      </div>
+    </div>
+  );
+}

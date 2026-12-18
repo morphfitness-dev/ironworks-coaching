@@ -1,0 +1,132 @@
+# Ironworks Coaching
+
+Scaffold for the Ironworks Coaching web app.
+
+## Tech Stack
+
+- **Framework:** Next.js (App Router, TypeScript)
+- **Styling:** Tailwind CSS
+- **Database + Auth:** Supabase (`@supabase/ssr`)
+
+## Getting Started
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure environment variables
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in `.env.local` with your Supabase project's values (Project Settings → API):
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only, never exposed to the client)
+
+### 3. Run the database migrations
+
+In the Supabase SQL editor, run, in order:
+
+1. `supabase/migrations/001_users_profile.sql` — creates `users_profile`, its RLS policy,
+   and a trigger that auto-populates a profile row whenever a new `auth.users` row is
+   created.
+2. `supabase/migrations/002_coaching_data.sql` — creates `clients`, `sessions`, `schedule`,
+   and `exercise_videos`, their RLS policies, and the public `exercise-videos` storage
+   bucket used for demo clip uploads.
+
+Both migrations grant table access to the `authenticated` role explicitly. RLS policies
+only control which *rows* a role can see — PostgREST also needs that table-level grant, or
+every request returns 401 regardless of how correct the policies are. If you ran an earlier
+version of these migrations and are seeing 401s on `users_profile`, `clients`, `sessions`,
+`schedule`, or `exercise_videos`, run this once in the SQL editor to patch it:
+
+```sql
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.users_profile to authenticated;
+grant select, insert, update, delete on public.clients to authenticated;
+grant select, insert, update, delete on public.sessions to authenticated;
+grant select, insert, update, delete on public.schedule to authenticated;
+grant select, insert, update, delete on public.exercise_videos to authenticated;
+```
+
+### 4. Create accounts
+
+There is no public sign-up page.
+
+- **Coach accounts** are created directly in the Supabase dashboard (Authentication →
+  Users → Add User). Set the user's metadata to `{ "full_name": "...", "role": "coach" }`
+  so the profile trigger assigns the coach role automatically.
+- **Client accounts** are created via an invite flow (not built yet). Until then, clients
+  are roster entries the coach adds on `/coach/clients` — `clients.user_id` stays null and
+  gets linked to a real login once the invite flow exists.
+
+### 5. Run the app
+
+```bash
+npm run dev
+```
+
+Visit http://localhost:3000. Logged-out users are sent to `/login`. After login, coaches
+land on `/coach` and clients land on `/client`; middleware enforces that a user can only
+reach the area matching their role.
+
+## Deployment
+
+This repo is just the app — the Next.js project root is the repo root, so no base/root
+directory override is needed on any host.
+
+**Vercel (recommended):** Add New → Project → Import this repo. It auto-detects Next.js.
+Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under Environment
+Variables, then deploy.
+
+**Netlify:** Add new site → Import an existing project → connect this repo. The
+`netlify.toml` here handles the build command and Next.js runtime plugin automatically.
+Add the same two environment variables, then deploy.
+
+## Features
+
+- **Video Library** (`/coach/library`) — the 127-exercise taxonomy (warm-up, lower body,
+  push, pull, core, accessory, cardio), filterable by category. Coaches upload a demo clip
+  per exercise to Supabase Storage; clips play back from a public URL.
+- **Clients** (`/coach/clients`) — add/delete roster entries with notes (injuries, goals,
+  restrictions); each client has their own Overview, Session Builder, and Calendar.
+- **Session Builder** (`/coach/clients/[id]/builder`) — build a programme per client:
+  warm-up / main / core exercise blocks (sets, reps, weight, notes, rest) plus a weekly
+  cardio block, targeted at a training phase (endurance/hypertrophy/strength/power).
+- **Calendar** (`/coach/clients/[id]/calendar`) — schedule a saved session on a date, with
+  an optional weekly repeat (up to 26 weeks out); mark sessions complete; a month grid
+  shows upcoming/done/missed sessions.
+- **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
+  upcoming and past sessions. Shows an empty state until the coach links that client's
+  roster entry to a real login (the invite flow, not built yet).
+
+## Project Structure
+
+```
+/app                               App Router routes
+  /login
+  /coach                           Coach area (role-protected)
+    /library                       Video library + upload
+    /clients                       Client roster
+    /clients/[clientId]            Client overview / builder / calendar
+    actions.ts                     Server actions (all coach mutations)
+  /client                          Client's read-only dashboard (role-protected)
+/components                        Shared + coach UI components
+/lib/data/exercises.ts             Static exercise/category/phase taxonomy
+/lib/supabase                      Browser, server, and middleware Supabase clients
+/lib/auth.ts                       Shared role-guard helper for server components
+/lib/types.ts                      Shared TypeScript types
+/supabase/migrations               SQL migrations
+middleware.ts                      Role-based route protection
+```
+
+## Design
+
+Dark, athletic aesthetic: graphite background (`#111417`), iron-orange accent
+(`#E4572E`), off-white text (`#F3F1EB`). Headings use Oswald (uppercase), body copy uses
+Inter, and numeric data (sets/reps/weights) uses JetBrains Mono.
