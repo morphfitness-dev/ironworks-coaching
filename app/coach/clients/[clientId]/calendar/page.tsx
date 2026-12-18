@@ -24,6 +24,13 @@ export default async function CalendarPage({
     .eq("coach_id", user.id)
     .order("created_at", { ascending: false });
 
+  const { data: breathSessions } = await supabase
+    .from("breath_sessions")
+    .select("id, name")
+    .eq("client_id", clientId)
+    .eq("coach_id", user.id)
+    .order("created_at", { ascending: false });
+
   const { data: entries } = await supabase
     .from("schedule")
     .select("*")
@@ -36,6 +43,7 @@ export default async function CalendarPage({
       clientId={clientId}
       clientName={client?.name ?? ""}
       sessions={sessions ?? []}
+      breathSessions={breathSessions ?? []}
       entries={(entries ?? []) as ScheduleEntry[]}
     />
   );

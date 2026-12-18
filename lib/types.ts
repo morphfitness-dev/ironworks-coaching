@@ -50,10 +50,14 @@ export type TrainingSession = {
   updated_at: string;
 };
 
+export type SessionType = "strength" | "breath";
+
 export type ScheduleEntry = {
   id: string;
   client_id: string;
-  session_id: string;
+  session_type: SessionType;
+  session_id: string | null;
+  breath_session_id: string | null;
   coach_id: string;
   date: string;
   time: string;
@@ -71,4 +75,61 @@ export type ExerciseVideo = {
 
 export function blankCardio(): CardioFields {
   return { mode: "", day: "", type: "", duration: "", ratio: "", intensity: "" };
+}
+
+// --- Breath work sessions ---------------------------------------------------
+
+export type BreathRow = {
+  slot: string;
+  drillId: string;
+  rounds: string;
+  target: string;
+  rest: string;
+  notes: string;
+};
+
+export type DailyPracticeRow = {
+  day: string;
+  practice: string;
+  drillId: string;
+  minutes: string;
+  intensity: string;
+};
+
+export const BREATH_BLOCKS = [
+  "warmup",
+  "repositioning",
+  "main",
+  "accessory",
+  "core_breath",
+  "finish",
+] as const;
+
+export type BreathBlock = (typeof BREATH_BLOCKS)[number];
+
+export type BreathSession = {
+  id: string;
+  client_id: string;
+  coach_id: string;
+  name: string;
+  session_focus: string;
+  warmup: BreathRow[];
+  repositioning: BreathRow[];
+  main: BreathRow[];
+  accessory: BreathRow[];
+  core_breath: BreathRow[];
+  finish: BreathRow[];
+  daily_practice: DailyPracticeRow[];
+  created_at: string;
+  updated_at: string;
+};
+
+export function blankDailyPractice(): DailyPracticeRow[] {
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => ({
+    day,
+    practice: "",
+    drillId: "",
+    minutes: "",
+    intensity: "",
+  }));
 }

@@ -23,6 +23,12 @@ export default async function ClientOverviewPage({
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });
 
+  const { data: breathSessions } = await supabase
+    .from("breath_sessions")
+    .select("id, name, session_focus, warmup, repositioning, main, accessory, core_breath, finish")
+    .eq("client_id", clientId)
+    .order("created_at", { ascending: false });
+
   return (
     <div className="flex flex-col gap-6">
       <div className="rounded-lg border border-off-white/10 bg-black/20 p-5">
@@ -60,6 +66,46 @@ export default async function ClientOverviewPage({
                   {phaseInfo(s.phase).label} ·{" "}
                   {(s.warmup?.length ?? 0) + (s.main?.length ?? 0) + (s.core?.length ?? 0)}{" "}
                   exercises
+                </p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-heading text-lg">Breath Sessions</h2>
+          <Link
+            href={`/coach/clients/${clientId}/breath-builder`}
+            className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white transition hover:opacity-90"
+          >
+            + Build a breath session
+          </Link>
+        </div>
+
+        {!breathSessions?.length ? (
+          <p className="font-body text-sm text-off-white/50">
+            No breath sessions yet for this client.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {breathSessions.map((s) => (
+              <Link
+                key={s.id}
+                href={`/coach/clients/${clientId}/breath-builder?session=${s.id}`}
+                className="rounded-lg border border-off-white/10 bg-black/20 p-4 transition hover:border-iron-orange/60"
+              >
+                <h3 className="font-heading text-sm">{s.name}</h3>
+                <p className="mt-1 font-mono text-xs text-off-white/40">
+                  {s.session_focus || "—"} ·{" "}
+                  {(s.warmup?.length ?? 0) +
+                    (s.repositioning?.length ?? 0) +
+                    (s.main?.length ?? 0) +
+                    (s.accessory?.length ?? 0) +
+                    (s.core_breath?.length ?? 0) +
+                    (s.finish?.length ?? 0)}{" "}
+                  drills
                 </p>
               </Link>
             ))}

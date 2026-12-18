@@ -7,7 +7,9 @@ import {
   scheduleSession,
   toggleScheduleDone,
 } from "@/app/coach/actions";
-import type { ScheduleEntry, TrainingSession } from "@/lib/types";
+import type { BreathSession, ScheduleEntry, SessionType, TrainingSession } from "@/lib/types";
+
+type SessionOption = { id: string; name: string; type: SessionType };
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -31,11 +33,13 @@ export default function CoachCalendar({
   clientId,
   clientName,
   sessions,
+  breathSessions,
   entries,
 }: {
   clientId: string;
   clientName: string;
   sessions: Pick<TrainingSession, "id" | "name">[];
+  breathSessions: Pick<BreathSession, "id" | "name">[];
   entries: ScheduleEntry[];
 }) {
   const router = useRouter();
@@ -46,6 +50,14 @@ export default function CoachCalendar({
   });
   const [showSchedule, setShowSchedule] = useState(false);
   const [isPending, startTransition] = useTransition();
+
+  const options: SessionOption[] = useMemo(
+    () => [
+      ...sessions.map((s) => ({ id: s.id, name: s.name, type: "strength" as const })),
+      ...breathSessions.map((s) => ({ id: s.id, name: s.name, type: "breath" as const })),
+    ],
+    [sessions, breathSessions]
+  );
 
   const todayKey = dateKey(new Date());
   const todays = entries.filter((e) => e.date === todayKey);
@@ -59,7 +71,11 @@ export default function CoachCalendar({
     return map;
   }, [entries]);
 
-  const sessionName = (id: string) => sessions.find((s) => s.id === id)?.name ?? "(deleted session)";
+  const sessionName = (e: ScheduleEntry) => {
+    const id = e.session_type === "breath" ? e.breath_session_id : e.session_id;
+    const list = e.session_type === "breath" ? breathSessions : sessions;
+    return list.find((s) => s.id === id)?.name ?? "(deleted session)";
+  };
 
   function handleToggleDone(entry: ScheduleEntry) {
     startTransition(async () => {
@@ -69,7 +85,7 @@ export default function CoachCalendar({
   }
 
   function handleDeleteEntry(entry: ScheduleEntry) {
-    const label = `${sessionName(entry.session_id)} on ${fmtDay(entry.date)}${
+    const label = `${sessionName(entry)} on ${fmtDay(entry.date)}${
       entry.time ? ` at ${entry.time}` : ""
     }`;
     if (!window.confirm(`Delete this scheduled session? ${label}`)) return;
@@ -98,8 +114,8 @@ export default function CoachCalendar({
         </h2>
         <button
           onClick={() => {
-            if (!sessions.length) {
-              window.alert(`Build a session for ${clientName} first, on the Session Builder tab.`);
+            if (!options.length) {
+              window.alert(`Build a session for ${clientName} first, on a Session Builder tab.`);
               return;
             }
             setShowSchedule(true);
@@ -110,10 +126,10 @@ export default function CoachCalendar({
         </button>
       </div>
 
-      {!sessions.length && (
+      {!options.length && (
         <p className="mb-3 font-body text-sm text-off-white/50">
-          {clientName} has no saved sessions yet — build one on the Session Builder tab, then
-          come back here to schedule it.
+          {clientName} has no saved sessions yet — build one on the Session Builder or Breath
+          Builder tab, then come back here to schedule it.
         </p>
       )}
 
@@ -127,7 +143,7 @@ export default function CoachCalendar({
                 className="flex items-center justify-between gap-3 rounded border border-off-white/10 bg-black/20 px-3 py-2"
               >
                 <div className="font-body text-sm">
-                  <strong>{sessionName(e.session_id)}</strong>
+                  <strong>{sessionName(e)}</strong>
                   {e.time && <span className="text-off-white/50"> · {e.time}</span>}
                   {e.note && <span className="text-off-white/50"> · {e.note}</span>}
                 </div>
@@ -213,9 +229,9 @@ export default function CoachCalendar({
                       key={e.id}
                       onClick={() => handleDeleteEntry(e)}
                       className={`truncate rounded border px-1 py-0.5 text-left font-body text-[10px] ${color}`}
-                      title={sessionName(e.session_id)}
+                      title={sessionName(e)}
                     >
-                      {sessionName(e.session_id)}
+                      {sessionName(e)}
                     </button>
                   );
                 })}
@@ -234,6 +250,7 @@ export default function CoachCalendar({
         <ScheduleModal
           clientId={clientId}
           sessions={sessions}
+          breathSessions={breathSessions}
           onClose={() => setShowSchedule(false)}
         />
       )}
@@ -244,15 +261,22 @@ export default function CoachCalendar({
 function ScheduleModal({
   clientId,
   sessions,
+  breathSessions,
   onClose,
 }: {
   clientId: string;
   sessions: Pick<TrainingSession, "id" | "name">[];
+  breathSessions: Pick<BreathSession, "id" | "name">[];
   onClose: () => void;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [sessionId, setSessionId] = useState(sessions[0]?.id ?? "");
+  const firstValue = sessions.length
+    ? `strength:${sessions[0].id}`
+    : breathSessions.length
+    ? `breath:${breathSessions[0].id}`
+    : "";
+  const [selected, setSelected] = useState(firstValue);
   const [date, setDate] = useState(dateKey(new Date()));
   const [time, setTime] = useState("");
   const [note, setNote] = useState("");
@@ -267,7 +291,8 @@ function ScheduleModal({
 
   function handleSave() {
     setError(null);
-    if (!sessionId) {
+    const [sessionType, sessionId] = selected.split(":") as [SessionType | "", string];
+    if (!sessionType || !sessionId) {
       setError("Build and save a session for this client first.");
       return;
     }
@@ -283,7 +308,9 @@ function ScheduleModal({
       try {
         await scheduleSession({
           clientId,
-          sessionId,
+          sessionType,
+          sessionId: sessionType === "strength" ? sessionId : null,
+          breathSessionId: sessionType === "breath" ? sessionId : null,
           startDate: date,
           time,
           note,
@@ -309,15 +336,28 @@ function ScheduleModal({
 
         <label className="mt-4 block font-body text-xs text-off-white/60">Session</label>
         <select
-          value={sessionId}
-          onChange={(e) => setSessionId(e.target.value)}
+          value={selected}
+          onChange={(e) => setSelected(e.target.value)}
           className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
         >
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          {sessions.length > 0 && (
+            <optgroup label="Strength">
+              {sessions.map((s) => (
+                <option key={s.id} value={`strength:${s.id}`}>
+                  {s.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {breathSessions.length > 0 && (
+            <optgroup label="Breath">
+              {breathSessions.map((s) => (
+                <option key={s.id} value={`breath:${s.id}`}>
+                  {s.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
 
         <div className="mt-3 flex gap-3">

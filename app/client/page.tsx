@@ -1,6 +1,23 @@
 import { requireRole } from "@/lib/auth";
 import { catInfo, exById, phaseInfo } from "@/lib/data/exercises";
-import type { ExerciseRow, ScheduleEntry, TrainingSession } from "@/lib/types";
+import { drillById, pillarInfo } from "@/lib/data/breathDrills";
+import {
+  BREATH_BLOCKS,
+  type BreathRow,
+  type BreathSession,
+  type ExerciseRow,
+  type ScheduleEntry,
+  type TrainingSession,
+} from "@/lib/types";
+
+const BLOCK_LABELS: Record<(typeof BREATH_BLOCKS)[number], string> = {
+  warmup: "Warm-Up",
+  repositioning: "Repositioning",
+  main: "Main",
+  accessory: "Accessory",
+  core_breath: "Core Breath",
+  finish: "Finish",
+};
 
 function fmtDate(s: string) {
   const [y, m, d] = s.split("-").map(Number);
@@ -37,6 +54,11 @@ export default async function ClientDashboard() {
     .select("*")
     .eq("client_id", client.id);
 
+  const { data: breathSessions } = await supabase
+    .from("breath_sessions")
+    .select("*")
+    .eq("client_id", client.id);
+
   const { data: entries } = await supabase
     .from("schedule")
     .select("*")
@@ -44,6 +66,9 @@ export default async function ClientDashboard() {
     .order("date", { ascending: true });
 
   const sessionsById = new Map((sessions ?? []).map((s) => [s.id, s as TrainingSession]));
+  const breathSessionsById = new Map(
+    (breathSessions ?? []).map((s) => [s.id, s as BreathSession])
+  );
   const todayKey = new Date().toISOString().slice(0, 10);
   const upcoming = (entries ?? []).filter((e) => e.date >= todayKey) as ScheduleEntry[];
   const past = ((entries ?? []).filter((e) => e.date < todayKey) as ScheduleEntry[]).reverse();
@@ -64,7 +89,14 @@ export default async function ClientDashboard() {
         ) : (
           <div className="mt-3 flex flex-col gap-2">
             {upcoming.map((e) => (
-              <ScheduleCard key={e.id} entry={e} session={sessionsById.get(e.session_id)} />
+              <ScheduleCard
+                key={e.id}
+                entry={e}
+                session={e.session_type === "strength" ? sessionsById.get(e.session_id ?? "") : undefined}
+                breathSession={
+                  e.session_type === "breath" ? breathSessionsById.get(e.breath_session_id ?? "") : undefined
+                }
+              />
             ))}
           </div>
         )}
@@ -77,7 +109,15 @@ export default async function ClientDashboard() {
           </h2>
           <div className="mt-3 flex flex-col gap-2">
             {past.slice(0, 20).map((e) => (
-              <ScheduleCard key={e.id} entry={e} session={sessionsById.get(e.session_id)} past />
+              <ScheduleCard
+                key={e.id}
+                entry={e}
+                session={e.session_type === "strength" ? sessionsById.get(e.session_id ?? "") : undefined}
+                breathSession={
+                  e.session_type === "breath" ? breathSessionsById.get(e.breath_session_id ?? "") : undefined
+                }
+                past
+              />
             ))}
           </div>
         </section>
@@ -89,17 +129,20 @@ export default async function ClientDashboard() {
 function ScheduleCard({
   entry,
   session,
+  breathSession,
   past,
 }: {
   entry: ScheduleEntry;
   session: TrainingSession | undefined;
+  breathSession: BreathSession | undefined;
   past?: boolean;
 }) {
+  const name = session?.name ?? breathSession?.name ?? "(deleted session)";
   return (
     <details className="group rounded-lg border border-off-white/10 bg-black/20 p-4 open:bg-black/30">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
         <div>
-          <span className="font-heading text-sm">{session?.name ?? "(deleted session)"}</span>
+          <span className="font-heading text-sm">{name}</span>
           <span className="ml-2 font-mono text-xs text-off-white/50">{fmtDate(entry.date)}</span>
           {entry.time && <span className="ml-1 font-mono text-xs text-off-white/50">{entry.time}</span>}
         </div>
@@ -126,6 +169,22 @@ function ScheduleCard({
           <p className="font-body text-xs text-off-white/40">
             Phase: {phaseInfo(session.phase).label}
           </p>
+        </div>
+      )}
+      {breathSession && (
+        <div className="mt-3 flex flex-col gap-4">
+          {BREATH_BLOCKS.map((block) => (
+            <BreathSectionRows
+              key={block}
+              title={BLOCK_LABELS[block]}
+              rows={breathSession[block]}
+            />
+          ))}
+          {breathSession.session_focus && (
+            <p className="font-body text-xs text-off-white/40">
+              Focus: {breathSession.session_focus}
+            </p>
+          )}
         </div>
       )}
     </details>
@@ -156,6 +215,43 @@ function SectionRows({ title, rows }: { title: string; rows: ExerciseRow[] }) {
                 </td>
                 <td className="border-b border-off-white/5 py-1.5 pr-3 font-mono text-off-white/70">
                   {row.wt}
+                </td>
+                <td className="border-b border-off-white/5 py-1.5 text-off-white/50">
+                  {row.notes}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BreathSectionRows({ title, rows }: { title: string; rows: BreathRow[] }) {
+  if (!rows?.length) return null;
+  return (
+    <div>
+      <h3 className="font-body text-xs uppercase tracking-wide text-off-white/40">{title}</h3>
+      <table className="mt-1 w-full border-collapse font-body text-sm">
+        <tbody>
+          {rows.map((row, i) => {
+            const drill = drillById(row.drillId);
+            const pi = pillarInfo(drill?.pillar ?? "");
+            return (
+              <tr key={i}>
+                <td className="border-b border-off-white/5 py-1.5 pr-3">
+                  <span
+                    className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle"
+                    style={{ backgroundColor: pi.color }}
+                  />
+                  {drill?.name ?? "(deleted drill)"}
+                </td>
+                <td className="border-b border-off-white/5 py-1.5 pr-3 font-mono text-off-white/70">
+                  {row.rounds} rounds
+                </td>
+                <td className="border-b border-off-white/5 py-1.5 pr-3 font-mono text-off-white/70">
+                  {row.target}
                 </td>
                 <td className="border-b border-off-white/5 py-1.5 text-off-white/50">
                   {row.notes}

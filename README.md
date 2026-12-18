@@ -40,6 +40,9 @@ In the Supabase SQL editor, run, in order:
    bucket used for demo clip uploads.
 3. `supabase/migrations/003_breath_drill_videos.sql` — creates `breath_drill_videos`, its
    RLS policies, and the public `breath-drill-videos` storage bucket for the breath library.
+4. `supabase/migrations/004_breath_sessions.sql` — creates `breath_sessions` (and its RLS
+   policies), and alters `schedule` to add `session_type` + `breath_session_id` so a
+   calendar entry can point at either a strength session or a breath session.
 
 All migrations grant table access to the `authenticated` role explicitly. RLS policies
 only control which *rows* a role can see — PostgREST also needs that table-level grant, or
@@ -100,19 +103,23 @@ Add the same two environment variables, then deploy.
 - **Breath Library** (`/coach/breath-library`) — a separate 43-drill breath-work taxonomy
   (Assessment, Biomechanics, Biochemistry, Neurophysiology, Movement Freedom, Breath Bites
   pillars), ported from the coach's breath-work workbook. Same browse/filter/upload UX as
-  the strength library, with a safety badge on breath-hold drills. Not wired into the
-  Session Builder — a standalone reference library for now.
+  the strength library, with a safety badge on breath-hold drills.
 - **Clients** (`/coach/clients`) — add/delete roster entries with notes (injuries, goals,
-  restrictions); each client has their own Overview, Session Builder, and Calendar.
-- **Session Builder** (`/coach/clients/[id]/builder`) — build a programme per client:
-  warm-up / main / core exercise blocks (sets, reps, weight, notes, rest) plus a weekly
-  cardio block, targeted at a training phase (endurance/hypertrophy/strength/power).
-- **Calendar** (`/coach/clients/[id]/calendar`) — schedule a saved session on a date, with
-  an optional weekly repeat (up to 26 weeks out); mark sessions complete; a month grid
-  shows upcoming/done/missed sessions.
+  restrictions); each client has their own Overview, Session Builder, Breath Builder, and
+  Calendar.
+- **Session Builder** (`/coach/clients/[id]/builder`) — build a strength programme per
+  client: warm-up / main / core exercise blocks (sets, reps, weight, notes, rest) plus a
+  weekly cardio block, targeted at a training phase (endurance/hypertrophy/strength/power).
+- **Breath Builder** (`/coach/clients/[id]/breath-builder`) — build a breath-work session
+  per client, matching the coach's Session Template: Warm-Up / Repositioning / Main /
+  Accessory / Core Breath / Finish blocks (each a list of drills with rounds, target,
+  rest, notes — pulled from the Breath Library) plus a 7-day Daily Practice table.
+- **Calendar** (`/coach/clients/[id]/calendar`) — schedule either a strength or breath
+  session on a date, with an optional weekly repeat (up to 26 weeks out); mark sessions
+  complete; a month grid shows upcoming/done/missed sessions of both types together.
 - **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
-  upcoming and past sessions. Shows an empty state until the coach links that client's
-  roster entry to a real login (the invite flow, not built yet).
+  upcoming and past sessions, strength and breath alike. Shows an empty state until the
+  coach links that client's roster entry to a real login (the invite flow, not built yet).
 
 ## Project Structure
 
@@ -120,13 +127,15 @@ Add the same two environment variables, then deploy.
 /app                               App Router routes
   /login
   /coach                           Coach area (role-protected)
-    /library                       Video library + upload
+    /library                       Strength video library + upload
+    /breath-library                Breath drill video library + upload
     /clients                       Client roster
-    /clients/[clientId]            Client overview / builder / calendar
+    /clients/[clientId]            Client overview / builder / breath-builder / calendar
     actions.ts                     Server actions (all coach mutations)
   /client                          Client's read-only dashboard (role-protected)
 /components                        Shared + coach UI components
-/lib/data/exercises.ts             Static exercise/category/phase taxonomy
+/lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
+/lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/auth.ts                       Shared role-guard helper for server components
 /lib/types.ts                      Shared TypeScript types

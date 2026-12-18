@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { CardioFields, ExerciseRow, PhaseKey } from "@/lib/types";
+import type {
+  BreathRow,
+  CardioFields,
+  DailyPracticeRow,
+  ExerciseRow,
+  PhaseKey,
+  SessionType,
+} from "@/lib/types";
 
 async function requireCoach() {
   const supabase = await createClient();
@@ -102,7 +109,9 @@ export async function deleteSession(sessionId: string, clientId: string) {
 
 export async function scheduleSession(input: {
   clientId: string;
-  sessionId: string;
+  sessionType: SessionType;
+  sessionId: string | null;
+  breathSessionId: string | null;
   startDate: string;
   time: string;
   note: string;
@@ -132,7 +141,9 @@ export async function scheduleSession(input: {
 
   const rows = dates.map((date) => ({
     client_id: input.clientId,
-    session_id: input.sessionId,
+    session_type: input.sessionType,
+    session_id: input.sessionType === "strength" ? input.sessionId : null,
+    breath_session_id: input.sessionType === "breath" ? input.breathSessionId : null,
     coach_id: user.id,
     date,
     time: input.time,
@@ -159,6 +170,62 @@ export async function toggleScheduleDone(entryId: string, done: boolean, clientI
   const { error } = await supabase.from("schedule").update({ done }).eq("id", entryId);
   if (error) throw new Error(error.message);
   revalidatePath(`/coach/clients/${clientId}/calendar`);
+}
+
+export async function saveBreathSession(input: {
+  id: string | null;
+  clientId: string;
+  name: string;
+  sessionFocus: string;
+  warmup: BreathRow[];
+  repositioning: BreathRow[];
+  main: BreathRow[];
+  accessory: BreathRow[];
+  core_breath: BreathRow[];
+  finish: BreathRow[];
+  dailyPractice: DailyPracticeRow[];
+}) {
+  const { supabase, user } = await requireCoach();
+  const payload = {
+    client_id: input.clientId,
+    coach_id: user.id,
+    name: input.name.trim() || "Untitled breath session",
+    session_focus: input.sessionFocus,
+    warmup: input.warmup,
+    repositioning: input.repositioning,
+    main: input.main,
+    accessory: input.accessory,
+    core_breath: input.core_breath,
+    finish: input.finish,
+    daily_practice: input.dailyPractice,
+    updated_at: new Date().toISOString(),
+  };
+
+  let sessionId = input.id;
+  if (sessionId) {
+    const { error } = await supabase.from("breath_sessions").update(payload).eq("id", sessionId);
+    if (error) throw new Error(error.message);
+  } else {
+    const { data, error } = await supabase
+      .from("breath_sessions")
+      .insert(payload)
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    sessionId = data.id;
+  }
+
+  revalidatePath(`/coach/clients/${input.clientId}/breath-builder`);
+  revalidatePath(`/coach/clients/${input.clientId}`);
+  return sessionId;
+}
+
+export async function deleteBreathSession(sessionId: string, clientId: string) {
+  const { supabase } = await requireCoach();
+  const { error } = await supabase.from("breath_sessions").delete().eq("id", sessionId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/coach/clients/${clientId}/breath-builder`);
+  revalidatePath(`/coach/clients/${clientId}`);
 }
 
 // Video upload/remove happen directly from the browser (see
