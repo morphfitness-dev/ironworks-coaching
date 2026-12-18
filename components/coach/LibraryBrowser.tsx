@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { CATEGORIES, catInfo, type Exercise } from "@/lib/data/exercises";
-import { removeExerciseVideo, uploadExerciseVideo } from "@/app/coach/actions";
+import { createClient } from "@/lib/supabase/client";
+
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500MB soft cap; Supabase's own
+// project-level Storage file size limit (Dashboard → Storage → Configuration)
+// is the real ceiling — raise that too if you need bigger clips.
 
 export type LibraryExercise = Exercise & {
   video_url: string | null;
@@ -105,17 +110,55 @@ function VideoModal({
   exercise: LibraryExercise;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const ci = catInfo(exercise.cat);
 
   function handleUpload(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+    const file = fileInputRef.current?.files?.[0];
+    if (!file) {
+      setError("Choose a video file first.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError(
+        `That clip is ${Math.round(file.size / 1024 / 1024)}MB, over the ${Math.round(
+          MAX_UPLOAD_BYTES / 1024 / 1024
+        )}MB limit — trim it and try again.`
+      );
+      return;
+    }
     setError(null);
     startTransition(async () => {
       try {
-        await uploadExerciseVideo(formData);
+        // Uploaded directly from the browser to Supabase Storage, never
+        // through our server — a Next.js Server Action caps request bodies
+        // at 1MB by default, which would silently reject any real video.
+        const supabase = createClient();
+        const ext = file.name.split(".").pop() || "mp4";
+        const path = `${exercise.id}/${Date.now()}.${ext}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("exercise-videos")
+          .upload(path, file, { contentType: file.type || "video/mp4", upsert: true });
+        if (uploadError) throw new Error(uploadError.message);
+
+        const { data: publicUrlData } = supabase.storage
+          .from("exercise-videos")
+          .getPublicUrl(path);
+
+        const { error: dbError } = await supabase.from("exercise_videos").upsert({
+          exercise_id: exercise.id,
+          video_url: publicUrlData.publicUrl,
+          storage_path: path,
+          uploaded_at: new Date().toISOString(),
+        });
+        if (dbError) throw new Error(dbError.message);
+
+        router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed.");
       }
@@ -127,7 +170,14 @@ function VideoModal({
     setError(null);
     startTransition(async () => {
       try {
-        await removeExerciseVideo(exercise.id, exercise.storage_path!);
+        const supabase = createClient();
+        await supabase.storage.from("exercise-videos").remove([exercise.storage_path!]);
+        const { error: dbError } = await supabase
+          .from("exercise_videos")
+          .delete()
+          .eq("exercise_id", exercise.id);
+        if (dbError) throw new Error(dbError.message);
+        router.refresh();
         onClose();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not remove video.");
@@ -157,11 +207,11 @@ function VideoModal({
         </div>
 
         <form onSubmit={handleUpload} className="mt-4 flex flex-col gap-2">
-          <input type="hidden" name="exerciseId" value={exercise.id} />
           <label htmlFor="videoFile" className="font-body text-xs text-off-white/60">
-            Upload a demo clip (up to 100MB)
+            Upload a demo clip (up to 500MB)
           </label>
           <input
+            ref={fileInputRef}
             id="videoFile"
             name="file"
             type="file"

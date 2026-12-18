@@ -161,40 +161,7 @@ export async function toggleScheduleDone(entryId: string, done: boolean, clientI
   revalidatePath(`/coach/clients/${clientId}/calendar`);
 }
 
-export async function uploadExerciseVideo(formData: FormData) {
-  const { supabase } = await requireCoach();
-  const exerciseId = Number(formData.get("exerciseId"));
-  const file = formData.get("file") as File | null;
-  if (!exerciseId) throw new Error("Missing exercise id.");
-  if (!file || file.size === 0) throw new Error("Choose a video file first.");
-  if (file.size > 100 * 1024 * 1024) throw new Error("That clip is over 100MB — trim it and try again.");
-
-  const ext = file.name.split(".").pop() || "mp4";
-  const path = `${exerciseId}/${Date.now()}.${ext}`;
-
-  const { error: uploadError } = await supabase.storage
-    .from("exercise-videos")
-    .upload(path, file, { contentType: file.type || "video/mp4", upsert: true });
-  if (uploadError) throw new Error(uploadError.message);
-
-  const { data: publicUrlData } = supabase.storage.from("exercise-videos").getPublicUrl(path);
-
-  const { error } = await supabase.from("exercise_videos").upsert({
-    exercise_id: exerciseId,
-    video_url: publicUrlData.publicUrl,
-    storage_path: path,
-    uploaded_at: new Date().toISOString(),
-  });
-  if (error) throw new Error(error.message);
-
-  revalidatePath("/coach/library");
-  return publicUrlData.publicUrl;
-}
-
-export async function removeExerciseVideo(exerciseId: number, storagePath: string) {
-  const { supabase } = await requireCoach();
-  await supabase.storage.from("exercise-videos").remove([storagePath]);
-  const { error } = await supabase.from("exercise_videos").delete().eq("exercise_id", exerciseId);
-  if (error) throw new Error(error.message);
-  revalidatePath("/coach/library");
-}
+// Video upload/remove happen directly from the browser (see
+// components/coach/LibraryBrowser.tsx) straight to Supabase Storage, not
+// through a server action — Next.js Server Actions cap request bodies at
+// 1MB by default, which would silently reject any real video file.
