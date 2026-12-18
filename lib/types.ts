@@ -47,6 +47,8 @@ export type Client = {
   user_id: string | null;
   name: string;
   note: string;
+  email: string | null;
+  invited_at: string | null;
   created_at: string;
 };
 

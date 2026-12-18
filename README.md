@@ -26,7 +26,8 @@ Fill in `.env.local` with your Supabase project's values (Project Settings → A
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY` (server-only, never exposed to the client)
+- `SUPABASE_SERVICE_ROLE_KEY` (server-only, never exposed to the client — **required**: the
+  client invite flow uses it, via the Admin API, to create a client's auth account)
 
 ### 3. Run the database migrations
 
@@ -46,6 +47,14 @@ In the Supabase SQL editor, run, in order:
 5. `supabase/migrations/005_hrv_readings.sql` — creates `hrv_readings` and its RLS
    policies (coach manages their clients' readings; a client may insert/view only their
    own, and only under their actual assigned coach).
+6. `supabase/migrations/006_client_invites.sql` — adds nullable `email` and `invited_at`
+   columns to `clients`, used by the invite flow.
+
+The client invite flow also depends on Supabase's built-in auth email sending (for the
+OTP code emails) actually being configured — by default a fresh project uses Supabase's
+shared rate-limited sender, which is fine for testing but you'll want your own SMTP
+provider configured (Authentication → Settings → SMTP Settings) before relying on this
+for real clients.
 
 All migrations grant table access to the `authenticated` role explicitly. RLS policies
 only control which *rows* a role can see — PostgREST also needs that table-level grant, or
@@ -71,9 +80,11 @@ There is no public sign-up page.
 - **Coach accounts** are created directly in the Supabase dashboard (Authentication →
   Users → Add User). Set the user's metadata to `{ "full_name": "...", "role": "coach" }`
   so the profile trigger assigns the coach role automatically.
-- **Client accounts** are created via an invite flow (not built yet). Until then, clients
-  are roster entries the coach adds on `/coach/clients` — `clients.user_id` stays null and
-  gets linked to a real login once the invite flow exists.
+- **Client accounts** are created via invite: add the client on `/coach/clients`, then
+  click **+ Send invite** on their card and enter their email. That creates their account,
+  links `clients.user_id`, and emails them their first sign-in code. They (and only they,
+  from then on) sign in at `/client-login` with that email — no password, just a 6-digit
+  code emailed on request. Coaches keep signing in with a password at `/login`, unchanged.
 
 ### 5. Run the app
 
@@ -120,9 +131,12 @@ Add the same two environment variables, then deploy.
 - **Calendar** (`/coach/clients/[id]/calendar`) — schedule either a strength or breath
   session on a date, with an optional weekly repeat (up to 26 weeks out); mark sessions
   complete; a month grid shows upcoming/done/missed sessions of both types together.
+- **Client invite + sign-in** (`/coach/clients` invite button, `/client-login`) — a coach
+  invites a client by email; the client then signs in with a 6-digit code emailed on
+  request, no password. See "Create accounts" above.
 - **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
   upcoming and past sessions, strength and breath alike. Shows an empty state until the
-  coach links that client's roster entry to a real login (the invite flow, not built yet).
+  coach sends that client's invite.
 - **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
   `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
   records a short resting session, and computes **RMSSD** (root mean square of successive
@@ -143,20 +157,23 @@ Add the same two environment variables, then deploy.
 
 ```
 /app                               App Router routes
-  /login
+  /login                           Coach password login
+  /client-login                    Client email+code login
   /coach                           Coach area (role-protected)
     /library                       Strength video library + upload
     /breath-library                Breath drill video library + upload
-    /clients                       Client roster
+    /clients                       Client roster + invite
     /clients/[clientId]            Client overview / builder / breath-builder / calendar / hrv
     actions.ts                     Server actions (all coach mutations)
   /client                          Client's read-only dashboard incl. HRV (role-protected)
 /components                        Shared + coach UI components
 /components/HrvMonitor.tsx         Shared Bluetooth HRV capture UI (coach + client)
+/components/ClientCodeLoginForm.tsx  Email + OTP code sign-in UI
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
+/lib/supabase/admin.ts             Service-role client (server-only; client account creation)
 /lib/auth.ts                       Shared role-guard helper for server components
 /lib/types.ts                      Shared TypeScript types
 /supabase/migrations               SQL migrations

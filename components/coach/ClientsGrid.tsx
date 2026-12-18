@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addClient, deleteClient } from "@/app/coach/actions";
+import { addClient, deleteClient, inviteClient } from "@/app/coach/actions";
 import type { Client } from "@/lib/types";
 
 type ClientWithCount = Client & { sessionCount: number };
@@ -42,6 +43,7 @@ export default function ClientsGrid({ clients }: { clients: ClientWithCount[] })
 function ClientCard({ client }: { client: ClientWithCount }) {
   const [isPending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
 
   function handleDelete() {
     startTransition(async () => {
@@ -58,6 +60,20 @@ function ClientCard({ client }: { client: ClientWithCount }) {
       <div className="font-mono text-xs text-off-white/40">
         {client.sessionCount} session{client.sessionCount === 1 ? "" : "s"} built
       </div>
+
+      {client.user_id ? (
+        <span className="w-fit rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
+          Account linked
+        </span>
+      ) : (
+        <button
+          onClick={() => setShowInvite(true)}
+          className="w-fit rounded-full border border-iron-orange/40 px-2 py-0.5 font-body text-xs text-iron-orange hover:bg-iron-orange/10"
+        >
+          + Send invite
+        </button>
+      )}
+
       <div className="mt-2 flex items-center justify-between gap-2">
         <Link
           href={`/coach/clients/${client.id}`}
@@ -88,6 +104,92 @@ function ClientCard({ client }: { client: ClientWithCount }) {
           >
             Delete
           </button>
+        )}
+      </div>
+
+      {showInvite && <InviteModal client={client} onClose={() => setShowInvite(false)} />}
+    </div>
+  );
+}
+
+function InviteModal({ client, onClose }: { client: Client; onClose: () => void }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [email, setEmail] = useState(client.email ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      try {
+        await inviteClient(client.id, email);
+        setDone(true);
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not send invite.");
+      }
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-sm rounded-xl border border-off-white/10 bg-graphite p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="font-heading text-lg">Invite {client.name}</h2>
+        {done ? (
+          <>
+            <p className="mt-3 font-body text-sm text-off-white/70">
+              Account created and a sign-in code has been emailed to {email}. They can sign in
+              any time at <span className="font-mono text-off-white">/client-login</span>.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={onClose}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <p className="mt-2 font-body text-sm text-off-white/60">
+              Creates their account and emails them a sign-in code right away. They&rsquo;ll use
+              that same email from then on to sign in.
+            </p>
+            <label htmlFor="inviteEmail" className="mt-4 block font-body text-xs text-off-white/60">
+              Client&rsquo;s email
+            </label>
+            <input
+              id="inviteEmail"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white outline-none focus:border-iron-orange"
+            />
+            {error && <p className="mt-2 font-body text-xs text-iron-orange">{error}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+              >
+                {isPending ? "Sending..." : "Send invite"}
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </div>

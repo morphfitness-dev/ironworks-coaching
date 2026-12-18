@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type {
   BreathRow,
   CardioFields,
@@ -47,6 +48,58 @@ export async function addClient(formData: FormData) {
 
   revalidatePath("/coach/clients");
   redirect(`/coach/clients/${data.id}`);
+}
+
+export async function inviteClient(clientId: string, email: string) {
+  const { supabase, user } = await requireCoach();
+  const trimmedEmail = email.trim().toLowerCase();
+  if (!trimmedEmail) throw new Error("Enter the client's email.");
+
+  const { data: client, error: clientError } = await supabase
+    .from("clients")
+    .select("id, name, user_id")
+    .eq("id", clientId)
+    .eq("coach_id", user.id)
+    .single();
+  if (clientError || !client) throw new Error("Client not found.");
+  if (client.user_id) throw new Error("This client already has an account linked.");
+
+  const admin = createAdminClient();
+
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: trimmedEmail,
+    email_confirm: true,
+    user_metadata: { full_name: client.name, role: "client" },
+  });
+  if (createError || !created.user) {
+    const alreadyExists = /already.*registered|already.*exists/i.test(createError?.message ?? "");
+    throw new Error(
+      alreadyExists
+        ? "An account with that email already exists — use a different email, or contact support to link it manually."
+        : createError?.message ?? "Could not create this client's account."
+    );
+  }
+
+  const { error: updateError } = await supabase
+    .from("clients")
+    .update({ user_id: created.user.id, email: trimmedEmail, invited_at: new Date().toISOString() })
+    .eq("id", clientId);
+  if (updateError) throw new Error(updateError.message);
+
+  // Send the client their first sign-in code right away, using Supabase's
+  // own OTP email (the same one they'll request again on every future login).
+  const { error: otpError } = await supabase.auth.signInWithOtp({
+    email: trimmedEmail,
+    options: { shouldCreateUser: false },
+  });
+  if (otpError) {
+    throw new Error(
+      `Account created, but the first sign-in code couldn't be sent: ${otpError.message}. ` +
+        `They can still request one themselves at /client-login.`
+    );
+  }
+
+  revalidatePath("/coach/clients");
 }
 
 export async function deleteClient(clientId: string) {
