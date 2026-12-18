@@ -1,11 +1,13 @@
 import { requireRole } from "@/lib/auth";
 import { catInfo, exById, phaseInfo } from "@/lib/data/exercises";
 import { drillById, pillarInfo } from "@/lib/data/breathDrills";
+import HrvMonitor from "@/components/HrvMonitor";
 import {
   BREATH_BLOCKS,
   type BreathRow,
   type BreathSession,
   type ExerciseRow,
+  type HrvReading,
   type ScheduleEntry,
   type TrainingSession,
 } from "@/lib/types";
@@ -33,7 +35,7 @@ export default async function ClientDashboard() {
 
   const { data: client } = await supabase
     .from("clients")
-    .select("id")
+    .select("id, coach_id")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -64,6 +66,12 @@ export default async function ClientDashboard() {
     .select("*")
     .eq("client_id", client.id)
     .order("date", { ascending: true });
+
+  const { data: hrvReadings } = await supabase
+    .from("hrv_readings")
+    .select("*")
+    .eq("client_id", client.id)
+    .order("recorded_at", { ascending: false });
 
   const sessionsById = new Map((sessions ?? []).map((s) => [s.id, s as TrainingSession]));
   const breathSessionsById = new Map(
@@ -122,6 +130,15 @@ export default async function ClientDashboard() {
           </div>
         </section>
       )}
+
+      <section className="mt-10">
+        <HrvMonitor
+          clientId={client.id}
+          coachId={client.coach_id}
+          capturedBy="client"
+          initialReadings={(hrvReadings ?? []) as HrvReading[]}
+        />
+      </section>
     </main>
   );
 }

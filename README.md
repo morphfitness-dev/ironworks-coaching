@@ -43,6 +43,9 @@ In the Supabase SQL editor, run, in order:
 4. `supabase/migrations/004_breath_sessions.sql` — creates `breath_sessions` (and its RLS
    policies), and alters `schedule` to add `session_type` + `breath_session_id` so a
    calendar entry can point at either a strength session or a breath session.
+5. `supabase/migrations/005_hrv_readings.sql` — creates `hrv_readings` and its RLS
+   policies (coach manages their clients' readings; a client may insert/view only their
+   own, and only under their actual assigned coach).
 
 All migrations grant table access to the `authenticated` role explicitly. RLS policies
 only control which *rows* a role can see — PostgREST also needs that table-level grant, or
@@ -120,6 +123,21 @@ Add the same two environment variables, then deploy.
 - **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
   upcoming and past sessions, strength and breath alike. Shows an empty state until the
   coach links that client's roster entry to a real login (the invite flow, not built yet).
+- **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
+  `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
+  records a short resting session, and computes **RMSSD** (root mean square of successive
+  differences) — the standard time-domain HRV metric — from real beat-to-beat RR
+  intervals, not averaged BPM. Two hard limitations worth knowing:
+  - **Device**: needs a strap that actually broadcasts RR intervals over Bluetooth (Polar
+    H10/H9, Wahoo TICKR). Most wrist-based optical heart rate monitors don't expose RR
+    intervals, or are too noisy to trust — there's no formula that makes BPM-only data
+    into accurate HRV, so this deliberately doesn't try.
+  - **Browser**: Web Bluetooth only works in Chromium-based browsers (Chrome/Edge) on
+    desktop or Android. It does not work in Safari, and Apple blocks it entirely on iOS —
+    the page detects this and shows a plain message instead of failing silently.
+  - Readings are saved to `hrv_readings` and shown as a trend (sparkline + history table);
+    either the coach (in person) or the client (on their own supported device) can capture
+    one, each tagged by who captured it.
 
 ## Project Structure
 
@@ -130,12 +148,14 @@ Add the same two environment variables, then deploy.
     /library                       Strength video library + upload
     /breath-library                Breath drill video library + upload
     /clients                       Client roster
-    /clients/[clientId]            Client overview / builder / breath-builder / calendar
+    /clients/[clientId]            Client overview / builder / breath-builder / calendar / hrv
     actions.ts                     Server actions (all coach mutations)
-  /client                          Client's read-only dashboard (role-protected)
+  /client                          Client's read-only dashboard incl. HRV (role-protected)
 /components                        Shared + coach UI components
+/components/HrvMonitor.tsx         Shared Bluetooth HRV capture UI (coach + client)
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
+/lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/auth.ts                       Shared role-guard helper for server components
 /lib/types.ts                      Shared TypeScript types

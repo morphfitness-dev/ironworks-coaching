@@ -1,5 +1,19 @@
 export type UserRole = "coach" | "client";
 
+export type HrvReading = {
+  id: string;
+  client_id: string;
+  coach_id: string;
+  captured_by: "coach" | "client";
+  rmssd_ms: number;
+  mean_rr_ms: number;
+  mean_hr_bpm: number;
+  duration_seconds: number;
+  sample_count: number;
+  device_name: string | null;
+  recorded_at: string;
+};
+
 export type UsersProfile = {
   id: string;
   full_name: string;

@@ -11,6 +11,7 @@ export default function ClientSubNav({ clientId }: { clientId: string }) {
     { href: `${base}/builder`, label: "Session Builder" },
     { href: `${base}/breath-builder`, label: "Breath Builder" },
     { href: `${base}/calendar`, label: "Calendar" },
+    { href: `${base}/hrv`, label: "HRV" },
   ];
 
   return (
