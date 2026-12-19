@@ -51,6 +51,9 @@ In the Supabase SQL editor, run, in order:
    columns to `clients`, used by the invite flow.
 7. `supabase/migrations/007_admin_role.sql` — widens `users_profile.role` to allow
    `'admin'` alongside `'coach'`/`'client'`.
+8. `supabase/migrations/008_service_role_grants.sql` — grants the `service_role`
+   Postgres role table access (same reason as the `authenticated` grants below: RLS
+   bypass isn't a table-level `GRANT`). Needed for `/admin`'s coach list.
 
 The client invite flow also depends on Supabase's built-in auth email sending (for the
 OTP code emails) actually being configured — by default a fresh project uses Supabase's
