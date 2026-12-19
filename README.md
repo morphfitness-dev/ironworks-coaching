@@ -111,12 +111,18 @@ This repo is just the app — the Next.js project root is the repo root, so no b
 directory override is needed on any host.
 
 **Vercel (recommended):** Add New → Project → Import this repo. It auto-detects Next.js.
-Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` under Environment
-Variables, then deploy.
+Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
+`SUPABASE_SERVICE_ROLE_KEY` under Environment Variables, then deploy.
 
 **Netlify:** Add new site → Import an existing project → connect this repo. The
 `netlify.toml` here handles the build command and Next.js runtime plugin automatically.
-Add the same two environment variables, then deploy.
+Add the same three environment variables, then deploy.
+
+All three are required in production, not just locally — `SUPABASE_SERVICE_ROLE_KEY` is
+used server-side by the client invite flow, the admin coach-creation flow, and the
+`/admin` coach list. If it's missing, those pages fail with a generic
+"server-side exception" error (check your host's function/runtime logs to see the real
+cause — it'll say the env var isn't set).
 
 ## Features
 
