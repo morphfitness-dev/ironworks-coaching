@@ -13,7 +13,7 @@ export default function LoginPage() {
           href="/client-login"
           className="font-body text-sm text-off-white/50 hover:text-off-white"
         >
-          Client? Sign in with a code instead →
+          Client or admin-created coach? Sign in with a code instead →
         </Link>
       </div>
     </main>

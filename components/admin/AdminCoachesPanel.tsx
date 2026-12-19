@@ -1,0 +1,190 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { createCoach, setCoachActive, type CoachRow } from "@/app/admin/actions";
+
+function fmtDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+export default function AdminCoachesPanel({ coaches }: { coaches: CoachRow[] }) {
+  const [showAdd, setShowAdd] = useState(false);
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl">Coaches</h1>
+        <button
+          onClick={() => setShowAdd(true)}
+          className="rounded bg-iron-orange px-4 py-2 font-heading text-sm uppercase tracking-wide text-off-white transition hover:opacity-90"
+        >
+          + Add coach
+        </button>
+      </div>
+
+      {!coaches.length ? (
+        <p className="font-body text-sm text-off-white/50">
+          No coach accounts yet. Use &ldquo;+ Add coach&rdquo; to create the first one.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {coaches.map((c) => (
+            <CoachCard key={c.id} coach={c} />
+          ))}
+        </div>
+      )}
+
+      {showAdd && <AddCoachModal onClose={() => setShowAdd(false)} />}
+    </div>
+  );
+}
+
+function CoachCard({ coach }: { coach: CoachRow }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function handleToggleActive() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await setCoachActive(coach.id, !coach.active);
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not update this account.");
+      }
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-off-white/10 bg-black/20 p-5">
+      <h3 className="font-heading text-base">{coach.fullName}</h3>
+      <p className="font-body text-sm text-off-white/60">{coach.email}</p>
+      <div className="font-mono text-xs text-off-white/40">Joined {fmtDate(coach.createdAt)}</div>
+
+      {coach.active ? (
+        <span className="w-fit rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
+          Active
+        </span>
+      ) : (
+        <span className="w-fit rounded-full border border-off-white/20 px-2 py-0.5 font-body text-xs text-off-white/50">
+          Deactivated
+        </span>
+      )}
+
+      {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
+
+      <div className="mt-2 flex justify-end">
+        <button
+          onClick={handleToggleActive}
+          disabled={isPending}
+          className={`rounded border px-3 py-1.5 font-body text-sm transition disabled:opacity-40 ${
+            coach.active
+              ? "border-iron-orange/40 text-iron-orange hover:bg-iron-orange/10"
+              : "border-off-white/20 text-off-white/80 hover:border-iron-orange hover:text-iron-orange"
+          }`}
+        >
+          {isPending ? "Saving..." : coach.active ? "Deactivate" : "Reactivate"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AddCoachModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      try {
+        await createCoach(fullName, email);
+        setDone(true);
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not create this coach's account.");
+      }
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-sm rounded-xl border border-off-white/10 bg-graphite p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="font-heading text-lg">Add a coach</h2>
+        {done ? (
+          <>
+            <p className="mt-3 font-body text-sm text-off-white/70">
+              Account created and a sign-in code has been emailed to {email}. They sign in at{" "}
+              <span className="font-mono text-off-white">/client-login</span> with that email —
+              no password needed.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={onClose}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <p className="mt-2 font-body text-sm text-off-white/60">
+              Creates their account and emails them a sign-in code right away.
+            </p>
+            <label htmlFor="coachName" className="mt-4 block font-body text-xs text-off-white/60">
+              Coach&rsquo;s name
+            </label>
+            <input
+              id="coachName"
+              type="text"
+              required
+              maxLength={60}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white outline-none focus:border-iron-orange"
+            />
+            <label htmlFor="coachEmail" className="mt-4 block font-body text-xs text-off-white/60">
+              Coach&rsquo;s email
+            </label>
+            <input
+              id="coachEmail"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white outline-none focus:border-iron-orange"
+            />
+            {error && <p className="mt-2 font-body text-xs text-iron-orange">{error}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+              >
+                {isPending ? "Creating..." : "Create & send invite"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

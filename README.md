@@ -49,6 +49,8 @@ In the Supabase SQL editor, run, in order:
    own, and only under their actual assigned coach).
 6. `supabase/migrations/006_client_invites.sql` — adds nullable `email` and `invited_at`
    columns to `clients`, used by the invite flow.
+7. `supabase/migrations/007_admin_role.sql` — widens `users_profile.role` to allow
+   `'admin'` alongside `'coach'`/`'client'`.
 
 The client invite flow also depends on Supabase's built-in auth email sending (for the
 OTP code emails) actually being configured — by default a fresh project uses Supabase's
@@ -77,14 +79,21 @@ grant select, insert, update, delete on public.breath_drill_videos to authentica
 
 There is no public sign-up page.
 
-- **Coach accounts** are created directly in the Supabase dashboard (Authentication →
-  Users → Add User). Set the user's metadata to `{ "full_name": "...", "role": "coach" }`
-  so the profile trigger assigns the coach role automatically.
-- **Client accounts** are created via invite: add the client on `/coach/clients`, then
-  click **+ Send invite** on their card and enter their email. That creates their account,
-  links `clients.user_id`, and emails them their first sign-in code. They (and only they,
-  from then on) sign in at `/client-login` with that email — no password, just a 6-digit
-  code emailed on request. Coaches keep signing in with a password at `/login`, unchanged.
+- **The first admin account** has to be created by hand, once: create the user directly
+  in the Supabase dashboard (Authentication → Users → Add User) with metadata
+  `{ "full_name": "...", "role": "admin" }`, or create it as any role and then run
+  `update public.users_profile set role = 'admin' where id = '<their user id>';` in the
+  SQL editor. From then on, that admin creates every other account from `/admin`.
+- **Coach accounts** are created by an admin at `/admin` (**+ Add coach**) — this creates
+  the coach's auth account and emails them their first sign-in code immediately. Coaches
+  created this way sign in at `/client-login` with that email (no password, just a
+  6-digit code emailed on request). The original coach account (created directly in the
+  Supabase dashboard before the admin layer existed) keeps signing in with a password at
+  `/login`, unchanged — both pages work for a coach either way.
+- **Client accounts** are created via invite: a coach adds the client on `/coach/clients`,
+  then clicks **+ Send invite** on their card and enters their email. That creates their
+  account, links `clients.user_id`, and emails them their first sign-in code. They sign in
+  at `/client-login` the same way.
 
 ### 5. Run the app
 
@@ -92,9 +101,9 @@ There is no public sign-up page.
 npm run dev
 ```
 
-Visit http://localhost:3000. Logged-out users are sent to `/login`. After login, coaches
-land on `/coach` and clients land on `/client`; middleware enforces that a user can only
-reach the area matching their role.
+Visit http://localhost:3000. Logged-out users are sent to `/login`. After login, admins
+land on `/admin`, coaches land on `/coach`, and clients land on `/client`; middleware
+enforces that a user can only reach the area matching their role.
 
 ## Deployment
 
@@ -111,6 +120,12 @@ Add the same two environment variables, then deploy.
 
 ## Features
 
+- **Admin** (`/admin`) — a third account layer above coaches: create a coach account
+  (emails them a sign-in code immediately, same as a client invite) and deactivate /
+  reactivate one later (blocks sign-in via Supabase's own ban mechanism, not just an
+  app-level flag). Admins don't see other coaches' clients, sessions, or data — every
+  other table stays scoped to `coach_id` exactly as before; this only manages *accounts*.
+  The strength/breath video libraries are shared across all coaches (not per-coach).
 - **Strength Library** (`/coach/library`) — the 127-exercise taxonomy (warm-up, lower body,
   push, pull, core, accessory, cardio), filterable by category. Coaches upload a demo clip
   per exercise to Supabase Storage; clips play back from a public URL.
@@ -158,7 +173,8 @@ Add the same two environment variables, then deploy.
 ```
 /app                               App Router routes
   /login                           Coach password login
-  /client-login                    Client email+code login
+  /client-login                    Email+code login (clients + admin-created coaches)
+  /admin                           Admin area (role-protected): create/deactivate coaches
   /coach                           Coach area (role-protected)
     /library                       Strength video library + upload
     /breath-library                Breath drill video library + upload
