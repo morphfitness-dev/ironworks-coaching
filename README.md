@@ -66,22 +66,25 @@ In the Supabase SQL editor, run, in order:
    relied on by the app anymore (see the Strength Library feature note below for why),
    but harmless to run and kept in case a similar coach-permission check is useful later.
 10. `supabase/migrations/010_coach_billing.sql` — adds `stripe_customer_id`,
-    `stripe_subscription_id`, and `subscription_status` to `users_profile`. **Before
-    enabling the `/coach` subscription gate** (i.e. before this reaches real users), run
-    the grandfather step in that migration's own comment, or every existing coach —
-    including your original coach account — gets redirected to `/billing` the next time
-    they load the app, same as a brand-new unpaid one:
-    ```sql
-    update public.users_profile set subscription_status = 'active'
-    where role = 'coach' and subscription_status is null;
-    ```
+    `stripe_subscription_id`, and `subscription_status` to `users_profile`. **Run this
+    one regardless of your billing timeline** — `requireRole()` (used by every
+    role-protected page) selects `subscription_status`, so the app breaks for everyone
+    if this column doesn't exist yet. It's purely additive and safe to run any time.
 
 ### Stripe billing setup
 
-Coaches pay a recurring subscription to use the platform; access to `/coach` is gated on
-having an active (or trialing) subscription, enforced in `app/coach/layout.tsx`, which
-reads `subscription_status` from `users_profile` (kept in sync by a webhook, not by the
-browser redirect after checkout — Stripe is the source of truth).
+Coaches pay a recurring subscription to use the platform; access to `/coach` *can* be
+gated on having an active (or trialing) subscription, enforced in
+`app/coach/layout.tsx`, which reads `subscription_status` from `users_profile` (kept in
+sync by a webhook, not by the browser redirect after checkout — Stripe is the source of
+truth).
+
+**The gate is off by default.** Set `REQUIRE_COACH_SUBSCRIPTION=true` as an environment
+variable only once you're ready to actually require payment — with it unset, every coach
+gets into `/coach` regardless of `subscription_status`, so you can run a free cohort
+first without touching any code or manually grandfathering anyone. `/billing` itself
+still works either way, so coaches can subscribe voluntarily before the gate is on if
+you want real Stripe data flowing in while you test.
 
 1. **Create a Product + Price** in the Stripe dashboard (Product catalog → Add product) —
    a single recurring price (e.g. monthly). Copy its Price id (starts with `price_`) into
@@ -96,12 +99,13 @@ browser redirect after checkout — Stripe is the source of truth).
 4. **Enable the Customer Portal** (Settings → Billing → Customer portal) — this is the
    Stripe-hosted page a coach uses to update their card or cancel; `/billing`'s "Manage
    billing" button just opens it, nothing custom is built for it here.
-5. Run migration 010 above, including its grandfather step, **before** real coaches hit
-   `/coach` — otherwise currently-working coach accounts get locked out until they
-   subscribe.
-6. Redeploy with all three Stripe env vars set, then test the full loop: sign in as a
-   coach with no subscription → redirected to `/billing` → Subscribe → complete Stripe's
-   test checkout (card `4242 4242 4242 4242`, any future date/CVC) → redirected back →
+5. Run migration 010 above (see its note — do this regardless of timeline).
+6. **When you're ready to require payment**: add `REQUIRE_COACH_SUBSCRIPTION=true` to
+   your environment variables and redeploy. Until then, leave it unset.
+7. Redeploy with the Stripe env vars set, then test the full loop: sign in as a
+   coach with no subscription → (if the gate is on) redirected to `/billing` → Subscribe
+   → complete Stripe's test checkout (card `4242 4242 4242 4242`, any future date/CVC) →
+   redirected back →
    within a few seconds `/coach` should be reachable (the webhook needs a moment to land).
 
 The client invite flow also depends on Supabase's built-in auth email sending (for the
@@ -187,9 +191,11 @@ set).
   other table stays scoped to `coach_id` exactly as before; this only manages *accounts*.
   Admins also manage both video libraries — see below.
 - **Coach billing** (`/billing`) — coaches pay a recurring subscription to use the
-  platform via Stripe Checkout; `/coach` is gated on an active/trialing subscription
-  (`app/coach/layout.tsx`), enforced server-side, not just hidden in the UI. A Stripe
-  webhook (`/api/stripe/webhook`) is the source of truth for subscription status, kept on
+  platform via Stripe Checkout. `/coach` access *can* be gated on an active/trialing
+  subscription (`app/coach/layout.tsx`), enforced server-side, not just hidden in the UI
+  — but only when `REQUIRE_COACH_SUBSCRIPTION=true` is set; it's off by default, so you
+  can run a free cohort before requiring payment. A Stripe webhook
+  (`/api/stripe/webhook`) is the source of truth for subscription status, kept on
   `users_profile`; the post-checkout redirect itself never marks anyone subscribed. The
   admin's coach list shows each coach's billing status and links out to their Stripe
   customer record. See "Stripe billing setup" above for the one-time dashboard
