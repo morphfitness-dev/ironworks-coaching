@@ -29,6 +29,13 @@ Fill in `.env.local` with your Supabase project's values (Project Settings → A
 - `SUPABASE_SERVICE_ROLE_KEY` (server-only, never exposed to the client — **required**: the
   client invite flow uses it, via the Admin API, to create a client's auth account)
 
+Then, for the coach subscription billing layer (see "Stripe billing setup" below for how to
+get each of these from your Stripe dashboard):
+
+- `STRIPE_SECRET_KEY` (server-only)
+- `STRIPE_PRICE_ID` — the recurring Price coaches are charged
+- `STRIPE_WEBHOOK_SECRET` — verifies that webhook requests really came from Stripe
+
 ### 3. Run the database migrations
 
 In the Supabase SQL editor, run, in order:
@@ -58,6 +65,44 @@ In the Supabase SQL editor, run, in order:
    `is_coach()` helper and points the video-upload storage policies at it. Not actually
    relied on by the app anymore (see the Strength Library feature note below for why),
    but harmless to run and kept in case a similar coach-permission check is useful later.
+10. `supabase/migrations/010_coach_billing.sql` — adds `stripe_customer_id`,
+    `stripe_subscription_id`, and `subscription_status` to `users_profile`. **Before
+    enabling the `/coach` subscription gate** (i.e. before this reaches real users), run
+    the grandfather step in that migration's own comment, or every existing coach —
+    including your original coach account — gets redirected to `/billing` the next time
+    they load the app, same as a brand-new unpaid one:
+    ```sql
+    update public.users_profile set subscription_status = 'active'
+    where role = 'coach' and subscription_status is null;
+    ```
+
+### Stripe billing setup
+
+Coaches pay a recurring subscription to use the platform; access to `/coach` is gated on
+having an active (or trialing) subscription, enforced in `app/coach/layout.tsx`, which
+reads `subscription_status` from `users_profile` (kept in sync by a webhook, not by the
+browser redirect after checkout — Stripe is the source of truth).
+
+1. **Create a Product + Price** in the Stripe dashboard (Product catalog → Add product) —
+   a single recurring price (e.g. monthly). Copy its Price id (starts with `price_`) into
+   `STRIPE_PRICE_ID`.
+2. **Get your secret key**: Developers → API keys → Secret key → `STRIPE_SECRET_KEY`. Use
+   a test-mode key while developing; switch to the live key only once you're ready to
+   charge real cards.
+3. **Add a webhook endpoint**: Developers → Webhooks → Add endpoint, URL
+   `https://your-deployed-url/api/stripe/webhook`, events: `checkout.session.completed`,
+   `customer.subscription.updated`, `customer.subscription.deleted`. Copy its **Signing
+   secret** into `STRIPE_WEBHOOK_SECRET`.
+4. **Enable the Customer Portal** (Settings → Billing → Customer portal) — this is the
+   Stripe-hosted page a coach uses to update their card or cancel; `/billing`'s "Manage
+   billing" button just opens it, nothing custom is built for it here.
+5. Run migration 010 above, including its grandfather step, **before** real coaches hit
+   `/coach` — otherwise currently-working coach accounts get locked out until they
+   subscribe.
+6. Redeploy with all three Stripe env vars set, then test the full loop: sign in as a
+   coach with no subscription → redirected to `/billing` → Subscribe → complete Stripe's
+   test checkout (card `4242 4242 4242 4242`, any future date/CVC) → redirected back →
+   within a few seconds `/coach` should be reachable (the webhook needs a moment to land).
 
 The client invite flow also depends on Supabase's built-in auth email sending (for the
 OTP code emails) actually being configured — by default a fresh project uses Supabase's
@@ -118,18 +163,20 @@ This repo is just the app — the Next.js project root is the repo root, so no b
 directory override is needed on any host.
 
 **Vercel (recommended):** Add New → Project → Import this repo. It auto-detects Next.js.
-Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
-`SUPABASE_SERVICE_ROLE_KEY` under Environment Variables, then deploy.
+Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, and
+`STRIPE_WEBHOOK_SECRET` under Environment Variables, then deploy.
 
 **Netlify:** Add new site → Import an existing project → connect this repo. The
 `netlify.toml` here handles the build command and Next.js runtime plugin automatically.
-Add the same three environment variables, then deploy.
+Add the same six environment variables, then deploy.
 
-All three are required in production, not just locally — `SUPABASE_SERVICE_ROLE_KEY` is
+All are required in production, not just locally — `SUPABASE_SERVICE_ROLE_KEY` is
 used server-side by the client invite flow, the admin coach-creation flow, and the
-`/admin` coach list. If it's missing, those pages fail with a generic
-"server-side exception" error (check your host's function/runtime logs to see the real
-cause — it'll say the env var isn't set).
+`/admin` coach list; the Stripe vars are used by `/billing` and the webhook route. If
+any is missing, those pages fail with a generic "server-side exception" error (check
+your host's function/runtime logs to see the real cause — it'll say which env var isn't
+set).
 
 ## Features
 
@@ -139,6 +186,14 @@ cause — it'll say the env var isn't set).
   app-level flag). Admins don't see other coaches' clients, sessions, or data — every
   other table stays scoped to `coach_id` exactly as before; this only manages *accounts*.
   Admins also manage both video libraries — see below.
+- **Coach billing** (`/billing`) — coaches pay a recurring subscription to use the
+  platform via Stripe Checkout; `/coach` is gated on an active/trialing subscription
+  (`app/coach/layout.tsx`), enforced server-side, not just hidden in the UI. A Stripe
+  webhook (`/api/stripe/webhook`) is the source of truth for subscription status, kept on
+  `users_profile`; the post-checkout redirect itself never marks anyone subscribed. The
+  admin's coach list shows each coach's billing status and links out to their Stripe
+  customer record. See "Stripe billing setup" above for the one-time dashboard
+  configuration this needs.
 - **Strength Library** (`/coach/library` to browse; `/admin/library` to upload) — the
   127-exercise taxonomy (warm-up, lower body, push, pull, core, accessory, cardio),
   filterable by category, shared across every coach. Only the admin uploads/replaces demo
@@ -204,14 +259,19 @@ cause — it'll say the env var isn't set).
     /clients/[clientId]            Client overview / builder / breath-builder / calendar / hrv
     actions.ts                     Server actions (all coach mutations)
   /client                          Client's read-only dashboard incl. HRV (role-protected)
+  /billing                         Coach-facing Stripe Checkout/Portal page (not gated —
+                                    reachable even without an active subscription)
+  /api/stripe/webhook               Stripe webhook route handler (subscription status sync)
 /components                        Shared + coach UI components
 /components/HrvMonitor.tsx         Shared Bluetooth HRV capture UI (coach + client)
 /components/ClientCodeLoginForm.tsx  Email + OTP code sign-in UI
+/components/BillingActions.tsx     Subscribe / Manage billing buttons (calls Stripe actions)
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/supabase/admin.ts             Service-role client (server-only; client account creation)
+/lib/stripe.ts                     Server-only Stripe client + env var validation
 /lib/auth.ts                       Shared role-guard helper for server components
 /lib/types.ts                      Shared TypeScript types
 /supabase/migrations               SQL migrations

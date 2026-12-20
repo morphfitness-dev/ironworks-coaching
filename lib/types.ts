@@ -14,11 +14,25 @@ export type HrvReading = {
   recorded_at: string;
 };
 
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused"
+  | null;
+
 export type UsersProfile = {
   id: string;
   full_name: string;
   role: UserRole;
   created_at: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  subscription_status: SubscriptionStatus;
 };
 
 export type PhaseKey = "endurance" | "hypertrophy" | "strength" | "power";

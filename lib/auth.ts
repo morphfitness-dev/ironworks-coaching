@@ -11,7 +11,7 @@ export async function requireRole(role: UserRole) {
 
   const { data: profile } = await supabase
     .from("users_profile")
-    .select("full_name, role")
+    .select("full_name, role, subscription_status")
     .eq("id", user.id)
     .single();
 

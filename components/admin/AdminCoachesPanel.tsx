@@ -3,9 +3,32 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createCoach, setCoachActive, type CoachRow } from "@/app/admin/actions";
+import type { SubscriptionStatus } from "@/lib/types";
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function BillingBadge({ status }: { status: SubscriptionStatus }) {
+  if (status === "active" || status === "trialing") {
+    return (
+      <span className="w-fit rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
+        Billing: {status === "trialing" ? "Trialing" : "Active"}
+      </span>
+    );
+  }
+  if (!status) {
+    return (
+      <span className="w-fit rounded-full border border-off-white/20 px-2 py-0.5 font-body text-xs text-off-white/50">
+        Billing: Not subscribed
+      </span>
+    );
+  }
+  return (
+    <span className="w-fit rounded-full border border-iron-orange/40 px-2 py-0.5 font-body text-xs text-iron-orange">
+      Billing: {status.replace(/_/g, " ")}
+    </span>
+  );
 }
 
 export default function AdminCoachesPanel({ coaches }: { coaches: CoachRow[] }) {
@@ -63,14 +86,28 @@ function CoachCard({ coach }: { coach: CoachRow }) {
       <p className="font-body text-sm text-off-white/60">{coach.email}</p>
       <div className="font-mono text-xs text-off-white/40">Joined {fmtDate(coach.createdAt)}</div>
 
-      {coach.active ? (
-        <span className="w-fit rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
-          Active
-        </span>
-      ) : (
-        <span className="w-fit rounded-full border border-off-white/20 px-2 py-0.5 font-body text-xs text-off-white/50">
-          Deactivated
-        </span>
+      <div className="flex flex-wrap gap-2">
+        {coach.active ? (
+          <span className="w-fit rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
+            Active
+          </span>
+        ) : (
+          <span className="w-fit rounded-full border border-off-white/20 px-2 py-0.5 font-body text-xs text-off-white/50">
+            Deactivated
+          </span>
+        )}
+        <BillingBadge status={coach.subscriptionStatus} />
+      </div>
+
+      {coach.stripeCustomerId && (
+        <a
+          href={`https://dashboard.stripe.com/customers/${coach.stripeCustomerId}`}
+          target="_blank"
+          rel="noreferrer"
+          className="w-fit font-body text-xs text-off-white/40 hover:text-off-white/70 hover:underline"
+        >
+          View in Stripe →
+        </a>
       )}
 
       {error && <p className="font-body text-xs text-iron-orange">{error}</p>}

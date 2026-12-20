@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { SubscriptionStatus } from "@/lib/types";
 
 export type CoachRow = {
   id: string;
@@ -10,6 +11,8 @@ export type CoachRow = {
   email: string;
   createdAt: string;
   active: boolean;
+  subscriptionStatus: SubscriptionStatus;
+  stripeCustomerId: string | null;
 };
 
 async function requireAdmin() {
@@ -35,7 +38,7 @@ export async function listCoaches(): Promise<CoachRow[]> {
 
   const { data: profiles, error: profileError } = await admin
     .from("users_profile")
-    .select("id, full_name, created_at")
+    .select("id, full_name, created_at, subscription_status, stripe_customer_id")
     .eq("role", "coach")
     .order("created_at", { ascending: false });
   if (profileError) throw new Error(profileError.message);
@@ -59,6 +62,8 @@ export async function listCoaches(): Promise<CoachRow[]> {
       email: authUser?.email ?? "(unknown)",
       createdAt: p.created_at,
       active: !bannedUntil || bannedUntil <= new Date(),
+      subscriptionStatus: p.subscription_status as SubscriptionStatus,
+      stripeCustomerId: p.stripe_customer_id,
     };
   });
 }
