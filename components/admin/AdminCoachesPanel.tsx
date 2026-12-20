@@ -85,6 +85,10 @@ function CoachCard({ coach }: { coach: CoachRow }) {
       <h3 className="font-heading text-base">{coach.fullName}</h3>
       <p className="font-body text-sm text-off-white/60">{coach.email}</p>
       <div className="font-mono text-xs text-off-white/40">Joined {fmtDate(coach.createdAt)}</div>
+      <div className="font-body text-xs text-off-white/50">
+        {coach.clientCount} client{coach.clientCount === 1 ? "" : "s"} · last 30 days:{" "}
+        {coach.usageDone} done, {coach.usageMissed} missed
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {coach.active ? (

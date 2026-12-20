@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SubscriptionStatus } from "@/lib/types";
+import { summarizeCoachUsage, todayKey, windowStartKey, type UsageScheduleRow } from "@/lib/usage";
 
 export type CoachRow = {
   id: string;
@@ -13,6 +14,9 @@ export type CoachRow = {
   active: boolean;
   subscriptionStatus: SubscriptionStatus;
   stripeCustomerId: string | null;
+  clientCount: number;
+  usageDone: number;
+  usageMissed: number;
 };
 
 async function requireAdmin() {
@@ -53,9 +57,32 @@ export async function listCoaches(): Promise<CoachRow[]> {
   if (listError) throw new Error(listError.message);
   const byId = new Map(usersPage.users.map((u) => [u.id, u]));
 
+  // One batched query each rather than per-coach, grouped client-side —
+  // simple first pass, no per-type (strength/breath) split yet.
+  const { data: clientRows, error: clientsError } = await admin.from("clients").select("coach_id");
+  if (clientsError) throw new Error(clientsError.message);
+  const clientCountByCoach = new Map<string, number>();
+  for (const row of clientRows ?? []) {
+    clientCountByCoach.set(row.coach_id, (clientCountByCoach.get(row.coach_id) ?? 0) + 1);
+  }
+
+  const { data: scheduleRows, error: scheduleError } = await admin
+    .from("schedule")
+    .select("coach_id, session_type, date, done")
+    .gte("date", windowStartKey())
+    .lte("date", todayKey());
+  if (scheduleError) throw new Error(scheduleError.message);
+  const scheduleByCoach = new Map<string, UsageScheduleRow[]>();
+  for (const row of (scheduleRows ?? []) as (UsageScheduleRow & { coach_id: string })[]) {
+    const list = scheduleByCoach.get(row.coach_id) ?? [];
+    list.push(row);
+    scheduleByCoach.set(row.coach_id, list);
+  }
+
   return profiles.map((p) => {
     const authUser = byId.get(p.id);
     const bannedUntil = authUser?.banned_until ? new Date(authUser.banned_until) : null;
+    const usage = summarizeCoachUsage(scheduleByCoach.get(p.id) ?? []);
     return {
       id: p.id,
       fullName: p.full_name,
@@ -64,6 +91,9 @@ export async function listCoaches(): Promise<CoachRow[]> {
       active: !bannedUntil || bannedUntil <= new Date(),
       subscriptionStatus: p.subscription_status as SubscriptionStatus,
       stripeCustomerId: p.stripe_customer_id,
+      clientCount: clientCountByCoach.get(p.id) ?? 0,
+      usageDone: usage.done,
+      usageMissed: usage.missed,
     };
   });
 }
