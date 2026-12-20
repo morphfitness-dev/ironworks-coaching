@@ -54,6 +54,10 @@ In the Supabase SQL editor, run, in order:
 8. `supabase/migrations/008_service_role_grants.sql` — grants the `service_role`
    Postgres role table access (same reason as the `authenticated` grants below: RLS
    bypass isn't a table-level `GRANT`). Needed for `/admin`'s coach list.
+9. `supabase/migrations/009_is_coach_function.sql` — adds a `security definer`
+   `is_coach()` helper and points the video-upload storage policies at it. Not actually
+   relied on by the app anymore (see the Strength Library feature note below for why),
+   but harmless to run and kept in case a similar coach-permission check is useful later.
 
 The client invite flow also depends on Supabase's built-in auth email sending (for the
 OTP code emails) actually being configured — by default a fresh project uses Supabase's
@@ -134,14 +138,21 @@ cause — it'll say the env var isn't set).
   reactivate one later (blocks sign-in via Supabase's own ban mechanism, not just an
   app-level flag). Admins don't see other coaches' clients, sessions, or data — every
   other table stays scoped to `coach_id` exactly as before; this only manages *accounts*.
-  The strength/breath video libraries are shared across all coaches (not per-coach).
-- **Strength Library** (`/coach/library`) — the 127-exercise taxonomy (warm-up, lower body,
-  push, pull, core, accessory, cardio), filterable by category. Coaches upload a demo clip
-  per exercise to Supabase Storage; clips play back from a public URL.
-- **Breath Library** (`/coach/breath-library`) — a separate 43-drill breath-work taxonomy
-  (Assessment, Biomechanics, Biochemistry, Neurophysiology, Movement Freedom, Breath Bites
-  pillars), ported from the coach's breath-work workbook. Same browse/filter/upload UX as
-  the strength library, with a safety badge on breath-hold drills.
+  Admins also manage both video libraries — see below.
+- **Strength Library** (`/coach/library` to browse; `/admin/library` to upload) — the
+  127-exercise taxonomy (warm-up, lower body, push, pull, core, accessory, cardio),
+  filterable by category, shared across every coach. Only the admin uploads/replaces demo
+  clips; coaches get a read-only browse-and-preview view. Uploads go through a signed
+  upload URL (`app/admin/library-actions.ts`, using the service-role client) straight from
+  the browser to Supabase Storage — not a coach-session storage write, which is
+  deliberate: coach-scoped `storage.objects` RLS policies for this turned out to be
+  unreliable in practice (see migration `009`'s comment for what was tried and why it was
+  abandoned), and a signed upload URL needs no storage RLS permissions at all.
+- **Breath Library** (`/coach/breath-library` to browse; `/admin/breath-library` to
+  upload) — a separate 43-drill breath-work taxonomy (Assessment, Biomechanics,
+  Biochemistry, Neurophysiology, Movement Freedom, Breath Bites pillars), ported from the
+  coach's breath-work workbook. Same browse/upload split and signed-upload-URL mechanism
+  as the strength library, with a safety badge on breath-hold drills.
 - **Clients** (`/coach/clients`) — add/delete roster entries with notes (injuries, goals,
   restrictions); each client has their own Overview, Session Builder, Breath Builder, and
   Calendar.
@@ -183,10 +194,12 @@ cause — it'll say the env var isn't set).
 /app                               App Router routes
   /login                           Coach password login
   /client-login                    Email+code login (clients + admin-created coaches)
-  /admin                           Admin area (role-protected): create/deactivate coaches
+  /admin                           Admin area (role-protected): create/deactivate coaches,
+                                    upload videos for both libraries
+    library-actions.ts             Signed-upload-URL server actions (service-role client)
   /coach                           Coach area (role-protected)
-    /library                       Strength video library + upload
-    /breath-library                Breath drill video library + upload
+    /library                       Strength video library (read-only browse/preview)
+    /breath-library                Breath drill video library (read-only browse/preview)
     /clients                       Client roster + invite
     /clients/[clientId]            Client overview / builder / breath-builder / calendar / hrv
     actions.ts                     Server actions (all coach mutations)

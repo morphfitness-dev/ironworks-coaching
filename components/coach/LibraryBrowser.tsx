@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORIES, catInfo, type Exercise } from "@/lib/data/exercises";
 import { createClient } from "@/lib/supabase/client";
+import { createVideoUploadUrl, removeVideo, saveVideo } from "@/app/admin/library-actions";
 
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500MB soft cap; Supabase's own
 // project-level Storage file size limit (Dashboard → Storage → Configuration)
@@ -14,7 +15,13 @@ export type LibraryExercise = Exercise & {
   storage_path: string | null;
 };
 
-export default function LibraryBrowser({ exercises }: { exercises: LibraryExercise[] }) {
+export default function LibraryBrowser({
+  exercises,
+  canEdit = false,
+}: {
+  exercises: LibraryExercise[];
+  canEdit?: boolean;
+}) {
   const [filter, setFilter] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
 
@@ -35,8 +42,10 @@ export default function LibraryBrowser({ exercises }: { exercises: LibraryExerci
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-off-white/60">
-          {exercises.length} exercises in your library. Demo videos appear once you film and
-          upload them — click a card to preview or upload.
+          {exercises.length} exercises in the library.{" "}
+          {canEdit
+            ? "Demo videos appear once you film and upload them — click a card to preview or upload."
+            : "Click a card to preview its demo video."}
         </p>
         <div className="flex items-center gap-2">
           <label htmlFor="libFilter" className="font-body text-sm text-off-white/60">
@@ -97,7 +106,7 @@ export default function LibraryBrowser({ exercises }: { exercises: LibraryExerci
       )}
 
       {openExercise && (
-        <VideoModal exercise={openExercise} onClose={() => setOpenId(null)} />
+        <VideoModal exercise={openExercise} canEdit={canEdit} onClose={() => setOpenId(null)} />
       )}
     </div>
   );
@@ -105,9 +114,11 @@ export default function LibraryBrowser({ exercises }: { exercises: LibraryExerci
 
 function VideoModal({
   exercise,
+  canEdit,
   onClose,
 }: {
   exercise: LibraryExercise;
+  canEdit: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -134,29 +145,25 @@ function VideoModal({
     setError(null);
     startTransition(async () => {
       try {
-        // Uploaded directly from the browser to Supabase Storage, never
-        // through our server — a Next.js Server Action caps request bodies
-        // at 1MB by default, which would silently reject any real video.
-        const supabase = createClient();
+        // The video bytes go straight from the browser to Supabase Storage
+        // via a short-lived signed upload URL, never through our server (a
+        // Server Action caps request bodies at 1MB) and without needing any
+        // storage RLS check on the browser's own session.
         const ext = file.name.split(".").pop() || "mp4";
-        const path = `${exercise.id}/${Date.now()}.${ext}`;
+        const { signedUrl, token, path, bucket } = await createVideoUploadUrl(
+          "exercise",
+          exercise.id,
+          ext
+        );
 
+        const supabase = createClient();
         const { error: uploadError } = await supabase.storage
-          .from("exercise-videos")
-          .upload(path, file, { contentType: file.type || "video/mp4", upsert: true });
+          .from(bucket)
+          .uploadToSignedUrl(path, token, file, { contentType: file.type || "video/mp4" });
         if (uploadError) throw new Error(uploadError.message);
 
-        const { data: publicUrlData } = supabase.storage
-          .from("exercise-videos")
-          .getPublicUrl(path);
-
-        const { error: dbError } = await supabase.from("exercise_videos").upsert({
-          exercise_id: exercise.id,
-          video_url: publicUrlData.publicUrl,
-          storage_path: path,
-          uploaded_at: new Date().toISOString(),
-        });
-        if (dbError) throw new Error(dbError.message);
+        const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(path);
+        await saveVideo("exercise", exercise.id, path, publicUrlData.publicUrl);
 
         router.refresh();
       } catch (err) {
@@ -170,13 +177,7 @@ function VideoModal({
     setError(null);
     startTransition(async () => {
       try {
-        const supabase = createClient();
-        await supabase.storage.from("exercise-videos").remove([exercise.storage_path!]);
-        const { error: dbError } = await supabase
-          .from("exercise_videos")
-          .delete()
-          .eq("exercise_id", exercise.id);
-        if (dbError) throw new Error(dbError.message);
+        await removeVideo("exercise", exercise.id, exercise.storage_path!);
         router.refresh();
         onClose();
       } catch (e) {
@@ -206,51 +207,63 @@ function VideoModal({
           )}
         </div>
 
-        <form onSubmit={handleUpload} className="mt-4 flex flex-col gap-2">
-          <label htmlFor="videoFile" className="font-body text-xs text-off-white/60">
-            Upload a demo clip (up to 500MB)
-          </label>
-          <input
-            ref={fileInputRef}
-            id="videoFile"
-            name="file"
-            type="file"
-            accept="video/*"
-            required
-            className="font-body text-sm text-off-white/70"
-          />
-          {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
-          <div className="mt-2 flex justify-between gap-2">
-            {exercise.video_url ? (
-              <button
-                type="button"
-                onClick={handleRemove}
-                disabled={isPending}
-                className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
-              >
-                Remove video
-              </button>
-            ) : (
-              <span />
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
-              >
-                Close
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
-              >
-                {isPending ? "Uploading..." : "Upload"}
-              </button>
+        {canEdit ? (
+          <form onSubmit={handleUpload} className="mt-4 flex flex-col gap-2">
+            <label htmlFor="videoFile" className="font-body text-xs text-off-white/60">
+              Upload a demo clip (up to 500MB)
+            </label>
+            <input
+              ref={fileInputRef}
+              id="videoFile"
+              name="file"
+              type="file"
+              accept="video/*"
+              required
+              className="font-body text-sm text-off-white/70"
+            />
+            {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
+            <div className="mt-2 flex justify-between gap-2">
+              {exercise.video_url ? (
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  disabled={isPending}
+                  className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
+                >
+                  Remove video
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+                >
+                  {isPending ? "Uploading..." : "Upload"}
+                </button>
+              </div>
             </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+            >
+              Close
+            </button>
           </div>
-        </form>
+        )}
       </div>
     </div>
   );

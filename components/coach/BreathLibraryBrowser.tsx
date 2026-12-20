@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PILLARS, pillarInfo, type BreathDrill } from "@/lib/data/breathDrills";
 import { createClient } from "@/lib/supabase/client";
+import { createVideoUploadUrl, removeVideo, saveVideo } from "@/app/admin/library-actions";
 
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500MB soft cap; Supabase's own
 // project-level Storage file size limit (Dashboard → Storage → Configuration)
@@ -14,7 +15,13 @@ export type LibraryDrill = BreathDrill & {
   storage_path: string | null;
 };
 
-export default function BreathLibraryBrowser({ drills }: { drills: LibraryDrill[] }) {
+export default function BreathLibraryBrowser({
+  drills,
+  canEdit = false,
+}: {
+  drills: LibraryDrill[];
+  canEdit?: boolean;
+}) {
   const [filter, setFilter] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -41,8 +48,10 @@ export default function BreathLibraryBrowser({ drills }: { drills: LibraryDrill[
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-body text-sm text-off-white/60">
-          {drills.length} breath drills in your library. Demo videos appear once you film and
-          upload them — click a card to preview or upload.
+          {drills.length} breath drills in the library.{" "}
+          {canEdit
+            ? "Demo videos appear once you film and upload them — click a card to preview or upload."
+            : "Click a card to preview its demo video."}
         </p>
         <div className="flex items-center gap-2">
           <label htmlFor="breathFilter" className="font-body text-sm text-off-white/60">
@@ -112,12 +121,20 @@ export default function BreathLibraryBrowser({ drills }: { drills: LibraryDrill[
         <p className="py-6 font-body text-sm text-off-white/40">No drills match that filter.</p>
       )}
 
-      {openDrill && <DrillModal drill={openDrill} onClose={() => setOpenId(null)} />}
+      {openDrill && <DrillModal drill={openDrill} canEdit={canEdit} onClose={() => setOpenId(null)} />}
     </div>
   );
 }
 
-function DrillModal({ drill, onClose }: { drill: LibraryDrill; onClose: () => void }) {
+function DrillModal({
+  drill,
+  canEdit,
+  onClose,
+}: {
+  drill: LibraryDrill;
+  canEdit: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -142,26 +159,21 @@ function DrillModal({ drill, onClose }: { drill: LibraryDrill; onClose: () => vo
     setError(null);
     startTransition(async () => {
       try {
-        const supabase = createClient();
         const ext = file.name.split(".").pop() || "mp4";
-        const path = `${drill.id}/${Date.now()}.${ext}`;
+        const { signedUrl, token, path, bucket } = await createVideoUploadUrl(
+          "drill",
+          drill.id,
+          ext
+        );
 
+        const supabase = createClient();
         const { error: uploadError } = await supabase.storage
-          .from("breath-drill-videos")
-          .upload(path, file, { contentType: file.type || "video/mp4", upsert: true });
+          .from(bucket)
+          .uploadToSignedUrl(path, token, file, { contentType: file.type || "video/mp4" });
         if (uploadError) throw new Error(uploadError.message);
 
-        const { data: publicUrlData } = supabase.storage
-          .from("breath-drill-videos")
-          .getPublicUrl(path);
-
-        const { error: dbError } = await supabase.from("breath_drill_videos").upsert({
-          drill_id: drill.id,
-          video_url: publicUrlData.publicUrl,
-          storage_path: path,
-          uploaded_at: new Date().toISOString(),
-        });
-        if (dbError) throw new Error(dbError.message);
+        const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(path);
+        await saveVideo("drill", drill.id, path, publicUrlData.publicUrl);
 
         router.refresh();
       } catch (err) {
@@ -175,13 +187,7 @@ function DrillModal({ drill, onClose }: { drill: LibraryDrill; onClose: () => vo
     setError(null);
     startTransition(async () => {
       try {
-        const supabase = createClient();
-        await supabase.storage.from("breath-drill-videos").remove([drill.storage_path!]);
-        const { error: dbError } = await supabase
-          .from("breath_drill_videos")
-          .delete()
-          .eq("drill_id", drill.id);
-        if (dbError) throw new Error(dbError.message);
+        await removeVideo("drill", drill.id, drill.storage_path!);
         router.refresh();
         onClose();
       } catch (e) {
@@ -219,51 +225,63 @@ function DrillModal({ drill, onClose }: { drill: LibraryDrill; onClose: () => vo
           )}
         </div>
 
-        <form onSubmit={handleUpload} className="mt-4 flex flex-col gap-2">
-          <label htmlFor="drillVideoFile" className="font-body text-xs text-off-white/60">
-            Upload a demo clip (up to 500MB)
-          </label>
-          <input
-            ref={fileInputRef}
-            id="drillVideoFile"
-            name="file"
-            type="file"
-            accept="video/*"
-            required
-            className="font-body text-sm text-off-white/70"
-          />
-          {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
-          <div className="mt-2 flex justify-between gap-2">
-            {drill.video_url ? (
-              <button
-                type="button"
-                onClick={handleRemove}
-                disabled={isPending}
-                className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
-              >
-                Remove video
-              </button>
-            ) : (
-              <span />
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
-              >
-                Close
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
-              >
-                {isPending ? "Uploading..." : "Upload"}
-              </button>
+        {canEdit ? (
+          <form onSubmit={handleUpload} className="mt-4 flex flex-col gap-2">
+            <label htmlFor="drillVideoFile" className="font-body text-xs text-off-white/60">
+              Upload a demo clip (up to 500MB)
+            </label>
+            <input
+              ref={fileInputRef}
+              id="drillVideoFile"
+              name="file"
+              type="file"
+              accept="video/*"
+              required
+              className="font-body text-sm text-off-white/70"
+            />
+            {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
+            <div className="mt-2 flex justify-between gap-2">
+              {drill.video_url ? (
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  disabled={isPending}
+                  className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
+                >
+                  Remove video
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+                >
+                  {isPending ? "Uploading..." : "Upload"}
+                </button>
+              </div>
             </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+            >
+              Close
+            </button>
           </div>
-        </form>
+        )}
       </div>
     </div>
   );
