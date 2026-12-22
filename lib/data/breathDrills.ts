@@ -809,3 +809,39 @@ export function pillarInfo(key: string): Pillar {
 export function drillById(id: string): BreathDrill | null {
   return BREATH_DRILLS.find((d) => d.id === id) ?? null;
 }
+
+// Admin-added drills (supabase/migrations/012_custom_breath_drills.sql) live
+// in the database, not here — this app never edits BREATH_DRILLS itself at
+// runtime. Row shape as the `breath_drills_custom` table stores it; callers
+// fetch it, convert with toBreathDrill, and merge the result in wherever
+// they need the full catalog (session builder's picker, library browse,
+// the client's guided player) alongside the static array above.
+export type CustomBreathDrillRow = {
+  id: string;
+  name: string;
+  pillar: string;
+  category: string;
+  trains: string;
+  description: string;
+  minutes: number;
+  position: Position;
+  hold: boolean;
+  health_flag_rule: string;
+};
+
+export function toBreathDrill(row: CustomBreathDrillRow): BreathDrill {
+  return {
+    id: row.id,
+    name: row.name,
+    pillar: row.pillar,
+    level: 0,
+    category: row.category,
+    trains: row.trains,
+    description: row.description,
+    minutes: row.minutes,
+    position: row.position,
+    hold: row.hold,
+    healthFlagRule: row.health_flag_rule,
+    tags: [],
+  };
+}

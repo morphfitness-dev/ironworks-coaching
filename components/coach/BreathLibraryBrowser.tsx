@@ -2,17 +2,36 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { PILLARS, pillarInfo, type BreathDrill } from "@/lib/data/breathDrills";
+import { PILLARS, pillarInfo, type BreathDrill, type Position } from "@/lib/data/breathDrills";
 import { createClient } from "@/lib/supabase/client";
-import { createVideoUploadUrl, removeVideo, saveVideo } from "@/app/admin/library-actions";
+import {
+  createCustomBreathDrill,
+  createVideoUploadUrl,
+  deleteCustomBreathDrill,
+  removeVideo,
+  saveVideo,
+} from "@/app/admin/library-actions";
 
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500MB soft cap; Supabase's own
 // project-level Storage file size limit (Dashboard → Storage → Configuration)
 // is the real ceiling — raise that too if you need bigger clips.
 
+const POSITIONS: Position[] = [
+  "Seated",
+  "Lying on back",
+  "Lying on front",
+  "Standing",
+  "Walking",
+  "In a stretch",
+];
+
 export type LibraryDrill = BreathDrill & {
   video_url: string | null;
   storage_path: string | null;
+  /** True for a drill the admin added through this page (lives in
+   * breath_drills_custom) rather than the static 43-drill taxonomy — only
+   * these can be deleted outright. */
+  isCustom: boolean;
 };
 
 export default function BreathLibraryBrowser({
@@ -24,6 +43,7 @@ export default function BreathLibraryBrowser({
 }) {
   const [filter, setFilter] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -70,6 +90,14 @@ export default function BreathLibraryBrowser({
               </option>
             ))}
           </select>
+          {canEdit && (
+            <button
+              onClick={() => setShowAdd(true)}
+              className="rounded bg-iron-orange px-3 py-1.5 font-heading text-xs uppercase tracking-wide text-off-white transition hover:opacity-90"
+            >
+              + Add drill
+            </button>
+          )}
         </div>
       </div>
 
@@ -122,6 +150,7 @@ export default function BreathLibraryBrowser({
       )}
 
       {openDrill && <DrillModal drill={openDrill} canEdit={canEdit} onClose={() => setOpenId(null)} />}
+      {showAdd && <AddDrillModal onClose={() => setShowAdd(false)} />}
     </div>
   );
 }
@@ -157,11 +186,12 @@ function DrillModal({
       return;
     }
     setError(null);
+    const kind = drill.isCustom ? "custom-drill" : "drill";
     startTransition(async () => {
       try {
         const ext = file.name.split(".").pop() || "mp4";
         const { signedUrl, token, path, bucket } = await createVideoUploadUrl(
-          "drill",
+          kind,
           drill.id,
           ext
         );
@@ -173,7 +203,7 @@ function DrillModal({
         if (uploadError) throw new Error(uploadError.message);
 
         const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(path);
-        await saveVideo("drill", drill.id, path, publicUrlData.publicUrl);
+        await saveVideo(kind, drill.id, path, publicUrlData.publicUrl);
 
         router.refresh();
       } catch (err) {
@@ -187,11 +217,27 @@ function DrillModal({
     setError(null);
     startTransition(async () => {
       try {
-        await removeVideo("drill", drill.id, drill.storage_path!);
+        await removeVideo(drill.isCustom ? "custom-drill" : "drill", drill.id, drill.storage_path!);
         router.refresh();
         onClose();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not remove video.");
+      }
+    });
+  }
+
+  function handleDeleteDrill() {
+    if (!window.confirm(`Delete "${drill.name}" from the library entirely? This can't be undone.`)) {
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      try {
+        await deleteCustomBreathDrill(drill.id, drill.storage_path);
+        router.refresh();
+        onClose();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not delete drill.");
       }
     });
   }
@@ -240,19 +286,29 @@ function DrillModal({
               className="font-body text-sm text-off-white/70"
             />
             {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
-            <div className="mt-2 flex justify-between gap-2">
-              {drill.video_url ? (
-                <button
-                  type="button"
-                  onClick={handleRemove}
-                  disabled={isPending}
-                  className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
-                >
-                  Remove video
-                </button>
-              ) : (
-                <span />
-              )}
+            <div className="mt-2 flex flex-wrap justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {drill.video_url && (
+                  <button
+                    type="button"
+                    onClick={handleRemove}
+                    disabled={isPending}
+                    className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
+                  >
+                    Remove video
+                  </button>
+                )}
+                {drill.isCustom && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteDrill}
+                    disabled={isPending}
+                    className="rounded border border-iron-orange/40 px-3 py-1.5 font-body text-sm text-iron-orange disabled:opacity-40"
+                  >
+                    Delete drill
+                  </button>
+                )}
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -283,6 +339,206 @@ function DrillModal({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function AddDrillModal({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [name, setName] = useState("");
+  const [pillar, setPillar] = useState(PILLARS[0].key);
+  const [category, setCategory] = useState("");
+  const [position, setPosition] = useState<Position>("Seated");
+  const [minutes, setMinutes] = useState("5");
+  const [description, setDescription] = useState("");
+  const [hold, setHold] = useState(false);
+  const [healthFlagRule, setHealthFlagRule] = useState("");
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError("Name is required.");
+      return;
+    }
+    const file = fileInputRef.current?.files?.[0];
+    if (file && file.size > MAX_UPLOAD_BYTES) {
+      setError(
+        `That clip is ${Math.round(file.size / 1024 / 1024)}MB, over the ${Math.round(
+          MAX_UPLOAD_BYTES / 1024 / 1024
+        )}MB limit — trim it and try again.`
+      );
+      return;
+    }
+    setError(null);
+    startTransition(async () => {
+      try {
+        const id = await createCustomBreathDrill({
+          name,
+          pillar,
+          category,
+          trains: description,
+          description,
+          minutes: Number(minutes) || 0,
+          position,
+          hold,
+          healthFlagRule,
+        });
+
+        if (file) {
+          const ext = file.name.split(".").pop() || "mp4";
+          const { signedUrl, token, path, bucket } = await createVideoUploadUrl(
+            "custom-drill",
+            id,
+            ext
+          );
+          const supabase = createClient();
+          const { error: uploadError } = await supabase.storage
+            .from(bucket)
+            .uploadToSignedUrl(path, token, file, { contentType: file.type || "video/mp4" });
+          if (uploadError) throw new Error(uploadError.message);
+          const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(path);
+          await saveVideo("custom-drill", id, path, publicUrlData.publicUrl);
+        }
+
+        router.refresh();
+        onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not add drill.");
+      }
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-lg rounded-xl border border-off-white/10 bg-graphite p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="font-heading text-lg">Add a breath drill</h2>
+        <p className="mt-1 font-body text-xs text-off-white/50">
+          Appears in the library and the breath session builder&rsquo;s drill picker right away —
+          add the video now or come back and upload it later.
+        </p>
+
+        <label className="mt-4 block font-body text-xs text-off-white/60">Name</label>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+        />
+
+        <div className="mt-3 flex gap-3">
+          <div className="flex-1">
+            <label className="mb-1 block font-body text-xs text-off-white/60">Pillar</label>
+            <select
+              value={pillar}
+              onChange={(e) => setPillar(e.target.value)}
+              className="w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+            >
+              {PILLARS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="mb-1 block font-body text-xs text-off-white/60">Category</label>
+            <input
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              placeholder="e.g. Mobility"
+              className="w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 flex gap-3">
+          <div className="flex-1">
+            <label className="mb-1 block font-body text-xs text-off-white/60">Position</label>
+            <select
+              value={position}
+              onChange={(e) => setPosition(e.target.value as Position)}
+              className="w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+            >
+              {POSITIONS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="w-28">
+            <label className="mb-1 block font-body text-xs text-off-white/60">Minutes</label>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+              className="w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-mono text-off-white"
+            />
+          </div>
+        </div>
+
+        <label className="mt-3 block font-body text-xs text-off-white/60">Description</label>
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          rows={3}
+          className="mt-1 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+        />
+
+        <label className="mt-3 flex items-center gap-2 font-body text-sm text-off-white">
+          <input type="checkbox" checked={hold} onChange={(e) => setHold(e.target.checked)} />
+          Breath-hold drill (needs a safety check before assigning)
+        </label>
+        {hold && (
+          <input
+            value={healthFlagRule}
+            onChange={(e) => setHealthFlagRule(e.target.value)}
+            placeholder="e.g. Allowed / Not for pregnancy / Coach discretion"
+            className="mt-2 w-full rounded border border-off-white/20 bg-graphite px-3 py-2 font-body text-off-white"
+          />
+        )}
+
+        <label htmlFor="newDrillVideoFile" className="mt-4 block font-body text-xs text-off-white/60">
+          Demo clip (optional — up to 500MB, can add later instead)
+        </label>
+        <input
+          ref={fileInputRef}
+          id="newDrillVideoFile"
+          name="file"
+          type="file"
+          accept="video/*"
+          className="mt-1 font-body text-sm text-off-white/70"
+        />
+
+        {error && <p className="mt-2 font-body text-xs text-iron-orange">{error}</p>}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isPending}
+            className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+          >
+            {isPending ? "Adding..." : "Add drill"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

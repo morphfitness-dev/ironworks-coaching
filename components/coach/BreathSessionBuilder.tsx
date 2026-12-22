@@ -1,8 +1,8 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { PILLARS, BREATH_DRILLS, drillById, pillarInfo } from "@/lib/data/breathDrills";
+import { PILLARS, BREATH_DRILLS, pillarInfo, type BreathDrill } from "@/lib/data/breathDrills";
 import { deleteBreathSession, saveBreathSession } from "@/app/coach/actions";
 import {
   blankDailyPractice,
@@ -80,12 +80,15 @@ export default function BreathSessionBuilder({
   clientId,
   sessions,
   initialSessionId,
+  customDrills = [],
 }: {
   clientId: string;
   sessions: BreathSession[];
   initialSessionId: string | null;
+  customDrills?: BreathDrill[];
 }) {
   const router = useRouter();
+  const allDrills = useMemo(() => [...BREATH_DRILLS, ...customDrills], [customDrills]);
   const initial = sessions.find((s) => s.id === initialSessionId) ?? null;
   const [draft, setDraft] = useState<Draft | null>(initial ? toDraft(initial) : null);
   const [isPending, startTransition] = useTransition();
@@ -243,6 +246,7 @@ export default function BreathSessionBuilder({
                 title={BLOCK_LABELS[block]}
                 block={block}
                 rows={draft[block]}
+                allDrills={allDrills}
                 onAdd={() => setPickerTarget(block)}
                 onUpdate={updateRow}
                 onRemove={removeRow}
@@ -338,6 +342,7 @@ export default function BreathSessionBuilder({
 
       {pickerTarget && (
         <DrillPicker
+          allDrills={allDrills}
           onClose={() => setPickerTarget(null)}
           onPick={(drillId) => {
             addRow(pickerTarget, drillId);
@@ -353,6 +358,7 @@ function BuilderBlock({
   title,
   block,
   rows,
+  allDrills,
   onAdd,
   onUpdate,
   onRemove,
@@ -360,6 +366,7 @@ function BuilderBlock({
   title: string;
   block: BreathBlock;
   rows: BreathRow[];
+  allDrills: BreathDrill[];
   onAdd: () => void;
   onUpdate: (block: BreathBlock, index: number, field: keyof BreathRow, value: string) => void;
   onRemove: (block: BreathBlock, index: number) => void;
@@ -385,7 +392,7 @@ function BuilderBlock({
             </thead>
             <tbody>
               {rows.map((row, i) => {
-                const drill = drillById(row.drillId);
+                const drill = allDrills.find((d) => d.id === row.drillId) ?? null;
                 const pi = pillarInfo(drill?.pillar ?? "");
                 return (
                   <Fragment key={i}>
@@ -466,19 +473,21 @@ function BuilderBlock({
 }
 
 function DrillPicker({
+  allDrills,
   onClose,
   onPick,
 }: {
+  allDrills: BreathDrill[];
   onClose: () => void;
   onPick: (drillId: string) => void;
 }) {
   const [pillar, setPillar] = useState(PILLARS[0].key);
-  const options = BREATH_DRILLS.filter((d) => d.pillar === pillar);
+  const options = allDrills.filter((d) => d.pillar === pillar);
   const [drillId, setDrillId] = useState<string | null>(options[0]?.id ?? null);
 
   function handlePillarChange(key: string) {
     setPillar(key);
-    const first = BREATH_DRILLS.find((d) => d.pillar === key);
+    const first = allDrills.find((d) => d.pillar === key);
     setDrillId(first?.id ?? null);
   }
 

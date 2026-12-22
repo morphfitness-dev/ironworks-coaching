@@ -76,6 +76,11 @@ In the Supabase SQL editor, run, in order:
     changing anything on that row besides `done`/`done_at`/`comfort` (RLS alone can't
     restrict which *columns* are writable, only which rows). The coach's existing
     unrestricted write access to `schedule` is unchanged.
+12. `supabase/migrations/012_custom_breath_drills.sql` — creates `breath_drills_custom`,
+    for admin-added breath drills beyond the static 43 in
+    `lib/data/breathDrills.ts` (which this never touches). Read-only for everyone signed
+    in; only the admin writes to it, through the service-role client, same as video
+    uploads.
 
 ### Stripe billing setup
 
@@ -217,10 +222,18 @@ set).
   unreliable in practice (see migration `009`'s comment for what was tried and why it was
   abandoned), and a signed upload URL needs no storage RLS permissions at all.
 - **Breath Library** (`/coach/breath-library` to browse; `/admin/breath-library` to
-  upload) — a separate 43-drill breath-work taxonomy (Assessment, Biomechanics,
-  Biochemistry, Neurophysiology, Movement Freedom, Breath Bites pillars), ported from the
-  coach's breath-work workbook. Same browse/upload split and signed-upload-URL mechanism
-  as the strength library, with a safety badge on breath-hold drills.
+  upload) — a separate breath-work taxonomy (Assessment, Biomechanics, Biochemistry,
+  Neurophysiology, Movement Freedom, Breath Bites pillars), starting from the 43 drills
+  ported from the coach's breath-work workbook. Same browse/upload split and
+  signed-upload-URL mechanism as the strength library, with a safety badge on breath-hold
+  drills. The admin can also add brand-new drills from this page ("+ Add drill") — name,
+  pillar, category, position, minutes, description, and an optional demo clip (can be
+  added later instead); these live in `breath_drills_custom` (migration `012`), not in
+  `lib/data/breathDrills.ts`'s static list, so adding one needs no code change or
+  redeploy. A custom drill shows up immediately in the breath session builder's drill
+  picker and the client's guided player, exactly like the built-in 43 — only a custom
+  drill can be deleted outright ("Delete drill" in its modal); the static ones can't be
+  removed from here.
 - **Clients** (`/coach/clients`) — add/delete roster entries with notes (injuries, goals,
   restrictions); each client has their own Overview, Session Builder, Breath Builder, and
   Calendar.

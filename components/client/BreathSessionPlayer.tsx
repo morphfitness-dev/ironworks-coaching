@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { drillById } from "@/lib/data/breathDrills";
+import { drillById, type BreathDrill } from "@/lib/data/breathDrills";
 import { BREATH_BLOCKS, type BreathBlock, type BreathSession } from "@/lib/types";
 import SessionPlayer, { type PlayerItem } from "@/components/client/SessionPlayer";
 
@@ -14,10 +14,14 @@ const BLOCK_LABELS: Record<BreathBlock, string> = {
   finish: "Finish",
 };
 
-function buildItems(session: BreathSession, videoByDrillId: Record<string, string>): PlayerItem[] {
+function buildItems(
+  session: BreathSession,
+  videoByDrillId: Record<string, string>,
+  customDrills: BreathDrill[]
+): PlayerItem[] {
   return BREATH_BLOCKS.flatMap((block) =>
     (session[block] ?? []).map((row, i) => {
-      const drill = drillById(row.drillId);
+      const drill = drillById(row.drillId) ?? customDrills.find((d) => d.id === row.drillId) ?? null;
       return {
         key: `${block}-${i}`,
         blockLabel: BLOCK_LABELS[block],
@@ -35,13 +39,15 @@ export default function BreathSessionPlayerLauncher({
   session,
   videoByDrillId,
   scheduleEntryId,
+  customDrills = [],
 }: {
   session: BreathSession;
   videoByDrillId: Record<string, string>;
   scheduleEntryId: string;
+  customDrills?: BreathDrill[];
 }) {
   const [open, setOpen] = useState(false);
-  const items = buildItems(session, videoByDrillId);
+  const items = buildItems(session, videoByDrillId, customDrills);
   if (!items.length) return null;
 
   return (

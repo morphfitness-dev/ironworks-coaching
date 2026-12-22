@@ -1,6 +1,12 @@
 import { requireRole } from "@/lib/auth";
 import { catInfo, exById, phaseInfo } from "@/lib/data/exercises";
-import { drillById, pillarInfo } from "@/lib/data/breathDrills";
+import {
+  drillById,
+  pillarInfo,
+  toBreathDrill,
+  type BreathDrill,
+  type CustomBreathDrillRow,
+} from "@/lib/data/breathDrills";
 import HrvMonitor from "@/components/HrvMonitor";
 import BreathSessionPlayerLauncher from "@/components/client/BreathSessionPlayer";
 import StrengthSessionPlayerLauncher from "@/components/client/StrengthSessionPlayer";
@@ -89,6 +95,14 @@ export default async function ClientDashboard() {
     (exerciseVideos ?? []).map((v) => [v.exercise_id, v.video_url])
   );
 
+  // Admin-added drills (supabase/migrations/012_custom_breath_drills.sql) —
+  // same read policy as above, merged in wherever a breath session might
+  // reference one by id.
+  const { data: customDrillRows } = await supabase.from("breath_drills_custom").select("*");
+  const customDrills: BreathDrill[] = (customDrillRows ?? []).map((row) =>
+    toBreathDrill(row as CustomBreathDrillRow)
+  );
+
   const sessionsById = new Map((sessions ?? []).map((s) => [s.id, s as TrainingSession]));
   const breathSessionsById = new Map(
     (breathSessions ?? []).map((s) => [s.id, s as BreathSession])
@@ -122,6 +136,7 @@ export default async function ClientDashboard() {
                 }
                 videoByDrillId={videoByDrillId}
                 videoByExerciseId={videoByExerciseId}
+                customDrills={customDrills}
               />
             ))}
           </div>
@@ -144,6 +159,7 @@ export default async function ClientDashboard() {
                 }
                 videoByDrillId={videoByDrillId}
                 videoByExerciseId={videoByExerciseId}
+                customDrills={customDrills}
                 past
               />
             ))}
@@ -169,6 +185,7 @@ function ScheduleCard({
   breathSession,
   videoByDrillId,
   videoByExerciseId,
+  customDrills,
   past,
 }: {
   entry: ScheduleEntry;
@@ -176,6 +193,7 @@ function ScheduleCard({
   breathSession: BreathSession | undefined;
   videoByDrillId: Record<string, string>;
   videoByExerciseId: Record<number, string>;
+  customDrills: BreathDrill[];
   past?: boolean;
 }) {
   const name = session?.name ?? breathSession?.name ?? "(deleted session)";
@@ -226,6 +244,7 @@ function ScheduleCard({
               session={breathSession}
               videoByDrillId={videoByDrillId}
               scheduleEntryId={entry.id}
+              customDrills={customDrills}
             />
           </div>
           {BREATH_BLOCKS.map((block) => (
@@ -233,6 +252,7 @@ function ScheduleCard({
               key={block}
               title={BLOCK_LABELS[block]}
               rows={breathSession[block]}
+              customDrills={customDrills}
             />
           ))}
           {breathSession.session_focus && (
@@ -283,7 +303,15 @@ function SectionRows({ title, rows }: { title: string; rows: ExerciseRow[] }) {
   );
 }
 
-function BreathSectionRows({ title, rows }: { title: string; rows: BreathRow[] }) {
+function BreathSectionRows({
+  title,
+  rows,
+  customDrills,
+}: {
+  title: string;
+  rows: BreathRow[];
+  customDrills: BreathDrill[];
+}) {
   if (!rows?.length) return null;
   return (
     <div>
@@ -291,7 +319,7 @@ function BreathSectionRows({ title, rows }: { title: string; rows: BreathRow[] }
       <table className="mt-1 w-full border-collapse font-body text-sm">
         <tbody>
           {rows.map((row, i) => {
-            const drill = drillById(row.drillId);
+            const drill = drillById(row.drillId) ?? customDrills.find((d) => d.id === row.drillId) ?? null;
             const pi = pillarInfo(drill?.pillar ?? "");
             return (
               <tr key={i}>
