@@ -233,7 +233,10 @@ set).
   rest, notes — pulled from the Breath Library) plus a 7-day Daily Practice table.
 - **Calendar** (`/coach/clients/[id]/calendar`) — schedule either a strength or breath
   session on a date, with an optional weekly repeat (up to 26 weeks out); mark sessions
-  complete; a month grid shows upcoming/done/missed sessions of both types together.
+  complete; a month grid shows upcoming/done/missed sessions of both types together. A
+  session the client completed themselves (via the guided player's post-session check)
+  shows its 1-5 comfort rating alongside "Done," both in the Today list and as a tooltip
+  on the month grid — a coach-marked "done" with no rating looks the same as before.
 - **Client login creation** (`/coach/clients`, **+ Create login**) — a coach creates a
   client's login with a generated password to relay themselves; the client then signs in
   at `/login`. See "Create accounts" above.
@@ -263,7 +266,10 @@ set).
   (migration `011`) blocks any other column, since the RLS policy alone only restricts
   *which row*, not which columns on it. No free text, health details, IP address, or
   device info is ever stored — just the rating and a timestamp
-  (`app/client/actions.ts`'s `completeSession`).
+  (`app/client/actions.ts`'s `completeSession`). The client's own ratings also roll up
+  into an average-comfort figure on the coach's client-detail Activity card
+  (`lib/usage.ts`'s `UsageBlock.avgComfort`) — rows without a rating (anything a coach
+  marked done by hand) are simply excluded from that average, not counted as a 0.
 - **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
   `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
   records a short resting session, and computes **RMSSD** (root mean square of successive

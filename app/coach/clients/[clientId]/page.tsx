@@ -191,6 +191,7 @@ function ActivityRow({
       {assigned && block.completionRate !== null && (
         <div className="mt-0.5 font-body text-[11px] text-off-white/40">
           {block.done} done · {block.missed} missed
+          {block.avgComfort !== null && <> · avg comfort {block.avgComfort.toFixed(1)}/5</>}
         </div>
       )}
     </div>

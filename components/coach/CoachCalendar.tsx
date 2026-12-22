@@ -149,7 +149,7 @@ export default function CoachCalendar({
                 </div>
                 {e.done ? (
                   <span className="rounded-full border border-emerald-400/40 px-2 py-0.5 font-body text-xs text-emerald-300">
-                    Done
+                    Done{e.comfort != null && ` · comfort ${e.comfort}/5`}
                   </span>
                 ) : (
                   <button
@@ -225,12 +225,16 @@ export default function CoachCalendar({
                         : status === "missed"
                         ? "border-red-400/40 bg-red-400/10 text-red-300"
                         : "border-blue-400/40 bg-blue-400/10 text-blue-300";
+                    const title =
+                      e.done && e.comfort != null
+                        ? `${sessionName(e)} · comfort ${e.comfort}/5`
+                        : sessionName(e);
                     return (
                       <button
                         key={e.id}
                         onClick={() => handleDeleteEntry(e)}
                         className={`truncate rounded border px-1 py-0.5 text-left font-body text-[10px] ${color}`}
-                        title={sessionName(e)}
+                        title={title}
                       >
                         {sessionName(e)}
                       </button>
