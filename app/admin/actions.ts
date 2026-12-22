@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { generatePassword } from "@/lib/password";
 import type { SubscriptionStatus } from "@/lib/types";
 import { summarizeCoachUsage, todayKey, windowStartKey, type UsageScheduleRow } from "@/lib/usage";
 
@@ -98,17 +99,22 @@ export async function listCoaches(): Promise<CoachRow[]> {
   });
 }
 
-export async function createCoach(fullName: string, email: string) {
-  const { supabase } = await requireAdmin();
+// Returns the plaintext password once, same reasoning as inviteClient in
+// app/coach/actions.ts: never stored, never shown again, admin relays it to
+// the coach directly instead of depending on outbound email.
+export async function createCoach(fullName: string, email: string): Promise<string> {
+  await requireAdmin();
   const trimmedName = fullName.trim();
   const trimmedEmail = email.trim().toLowerCase();
   if (!trimmedName) throw new Error("Enter the coach's name.");
   if (!trimmedEmail) throw new Error("Enter the coach's email.");
 
   const admin = createAdminClient();
+  const password = generatePassword();
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: trimmedEmail,
+    password,
     email_confirm: true,
     user_metadata: { full_name: trimmedName, role: "coach" },
   });
@@ -121,21 +127,20 @@ export async function createCoach(fullName: string, email: string) {
     );
   }
 
-  // Send the new coach their first sign-in code right away, via the same
-  // passwordless OTP flow clients use — they can request a new one any time
-  // at /client-login.
-  const { error: otpError } = await supabase.auth.signInWithOtp({
-    email: trimmedEmail,
-    options: { shouldCreateUser: false },
-  });
-  if (otpError) {
-    throw new Error(
-      `Account created, but the first sign-in code couldn't be sent: ${otpError.message}. ` +
-        `They can request one themselves at /client-login.`
-    );
-  }
+  revalidatePath("/admin");
+  return password;
+}
+
+export async function resetCoachPassword(coachId: string): Promise<string> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const password = generatePassword();
+
+  const { error } = await admin.auth.admin.updateUserById(coachId, { password });
+  if (error) throw new Error(error.message);
 
   revalidatePath("/admin");
+  return password;
 }
 
 export async function setCoachActive(coachId: string, active: boolean) {

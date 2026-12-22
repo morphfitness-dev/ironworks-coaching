@@ -108,12 +108,6 @@ you want real Stripe data flowing in while you test.
    redirected back →
    within a few seconds `/coach` should be reachable (the webhook needs a moment to land).
 
-The client invite flow also depends on Supabase's built-in auth email sending (for the
-OTP code emails) actually being configured — by default a fresh project uses Supabase's
-shared rate-limited sender, which is fine for testing but you'll want your own SMTP
-provider configured (Authentication → Settings → SMTP Settings) before relying on this
-for real clients.
-
 All migrations grant table access to the `authenticated` role explicitly. RLS policies
 only control which *rows* a role can see — PostgREST also needs that table-level grant, or
 every request returns 401 regardless of how correct the policies are. If you ran an earlier
@@ -140,16 +134,22 @@ There is no public sign-up page.
   `{ "full_name": "...", "role": "admin" }`, or create it as any role and then run
   `update public.users_profile set role = 'admin' where id = '<their user id>';` in the
   SQL editor. From then on, that admin creates every other account from `/admin`.
-- **Coach accounts** are created by an admin at `/admin` (**+ Add coach**) — this creates
-  the coach's auth account and emails them their first sign-in code immediately. Coaches
-  created this way sign in at `/client-login` with that email (no password, just a
-  6-digit code emailed on request). The original coach account (created directly in the
-  Supabase dashboard before the admin layer existed) keeps signing in with a password at
-  `/login`, unchanged — both pages work for a coach either way.
-- **Client accounts** are created via invite: a coach adds the client on `/coach/clients`,
-  then clicks **+ Send invite** on their card and enters their email. That creates their
-  account, links `clients.user_id`, and emails them their first sign-in code. They sign in
-  at `/client-login` the same way.
+- **Coach accounts** are created by an admin at `/admin` (**+ Add coach**) — this
+  generates a random password and shows it once, right there in the UI, for the admin to
+  send the coach themselves (text, email, in person — whatever's reliable). No email is
+  sent by the app. Coaches sign in at `/login` with that email and password, same as the
+  original coach account.
+- **Client accounts** are created the same way: a coach adds the client on
+  `/coach/clients`, clicks **+ Create login**, enters their email, and gets a generated
+  password to relay to the client themselves. Clients also sign in at `/login`.
+- Either an admin or a coach can **reset a password** at any time (a "Reset password"
+  action on the coach/client card) — this generates a new one and immediately invalidates
+  the old one; the new password is shown once, the same way.
+- This deliberately avoids depending on outbound email at all for sign-in, after running
+  into repeated deliverability issues (SMTP/DNS setup, email templates) with the earlier
+  passwordless-code approach. A dormant OTP-code flow still exists at `/client-login` /
+  `components/ClientCodeLoginForm.tsx` if you want to revisit it later, but nothing in the
+  app links to it anymore.
 
 ### 5. Run the app
 
@@ -185,11 +185,12 @@ set).
 ## Features
 
 - **Admin** (`/admin`) — a third account layer above coaches: create a coach account
-  (emails them a sign-in code immediately, same as a client invite) and deactivate /
-  reactivate one later (blocks sign-in via Supabase's own ban mechanism, not just an
-  app-level flag). Admins don't see other coaches' clients, sessions, or data — every
-  other table stays scoped to `coach_id` exactly as before; this only manages *accounts*.
-  Admins also manage both video libraries — see below.
+  (generates a password shown once for the admin to relay, same as a client login — see
+  "Create accounts" above) and deactivate / reactivate one later (blocks sign-in via
+  Supabase's own ban mechanism, not just an app-level flag). Admins don't see other
+  coaches' clients, sessions, or data — every other table stays scoped to `coach_id`
+  exactly as before; this only manages *accounts*. Admins also manage both video
+  libraries — see below.
 - **Coach billing** (`/billing`) — coaches pay a recurring subscription to use the
   platform via Stripe Checkout. `/coach` access *can* be gated on an active/trialing
   subscription (`app/coach/layout.tsx`), enforced server-side, not just hidden in the UI
@@ -227,12 +228,12 @@ set).
 - **Calendar** (`/coach/clients/[id]/calendar`) — schedule either a strength or breath
   session on a date, with an optional weekly repeat (up to 26 weeks out); mark sessions
   complete; a month grid shows upcoming/done/missed sessions of both types together.
-- **Client invite + sign-in** (`/coach/clients` invite button, `/client-login`) — a coach
-  invites a client by email; the client then signs in with a 6-digit code emailed on
-  request, no password. See "Create accounts" above.
+- **Client login creation** (`/coach/clients`, **+ Create login**) — a coach creates a
+  client's login with a generated password to relay themselves; the client then signs in
+  at `/login`. See "Create accounts" above.
 - **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
   upcoming and past sessions, strength and breath alike. Shows an empty state until the
-  coach sends that client's invite.
+  coach creates that client's login.
 - **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
   `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
   records a short resting session, and computes **RMSSD** (root mean square of successive
@@ -253,15 +254,15 @@ set).
 
 ```
 /app                               App Router routes
-  /login                           Coach password login
-  /client-login                    Email+code login (clients + admin-created coaches)
+  /login                           Password sign-in for every role (coach, client, admin)
+  /client-login                    Dormant OTP-code sign-in — unused, no longer linked
   /admin                           Admin area (role-protected): create/deactivate coaches,
-                                    upload videos for both libraries
+                                    reset coach passwords, upload videos for both libraries
     library-actions.ts             Signed-upload-URL server actions (service-role client)
   /coach                           Coach area (role-protected)
     /library                       Strength video library (read-only browse/preview)
     /breath-library                Breath drill video library (read-only browse/preview)
-    /clients                       Client roster + invite
+    /clients                       Client roster + login creation/password reset
     /clients/[clientId]            Client overview / builder / breath-builder / calendar / hrv
     actions.ts                     Server actions (all coach mutations)
   /client                          Client's read-only dashboard incl. HRV (role-protected)
@@ -270,8 +271,10 @@ set).
   /api/stripe/webhook               Stripe webhook route handler (subscription status sync)
 /components                        Shared + coach UI components
 /components/HrvMonitor.tsx         Shared Bluetooth HRV capture UI (coach + client)
-/components/ClientCodeLoginForm.tsx  Email + OTP code sign-in UI
+/components/ClientCodeLoginForm.tsx  Dormant OTP-code sign-in UI, only /client-login uses it
+/components/PasswordDisplay.tsx    Copyable one-time password display (coach + admin)
 /components/BillingActions.tsx     Subscribe / Manage billing buttons (calls Stripe actions)
+/lib/password.ts                   Generates the one-time passwords shown to coach/admin
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation

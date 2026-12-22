@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { generatePassword } from "@/lib/password";
 import type {
   BreathRow,
   CardioFields,
@@ -50,7 +51,12 @@ export async function addClient(formData: FormData) {
   redirect(`/coach/clients/${data.id}`);
 }
 
-export async function inviteClient(clientId: string, email: string) {
+// Returns the plaintext password once — it is never stored anywhere (Supabase
+// only keeps the hash) and never shown again after this response, so the
+// coach needs to copy it immediately and relay it to the client themselves
+// (text, email, in person — whatever's reliable). This sidesteps outbound
+// email entirely, which is what the old OTP-code flow depended on.
+export async function inviteClient(clientId: string, email: string): Promise<string> {
   const { supabase, user } = await requireCoach();
   const trimmedEmail = email.trim().toLowerCase();
   if (!trimmedEmail) throw new Error("Enter the client's email.");
@@ -65,9 +71,11 @@ export async function inviteClient(clientId: string, email: string) {
   if (client.user_id) throw new Error("This client already has an account linked.");
 
   const admin = createAdminClient();
+  const password = generatePassword();
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: trimmedEmail,
+    password,
     email_confirm: true,
     user_metadata: { full_name: client.name, role: "client" },
   });
@@ -86,20 +94,30 @@ export async function inviteClient(clientId: string, email: string) {
     .eq("id", clientId);
   if (updateError) throw new Error(updateError.message);
 
-  // Send the client their first sign-in code right away, using Supabase's
-  // own OTP email (the same one they'll request again on every future login).
-  const { error: otpError } = await supabase.auth.signInWithOtp({
-    email: trimmedEmail,
-    options: { shouldCreateUser: false },
-  });
-  if (otpError) {
-    throw new Error(
-      `Account created, but the first sign-in code couldn't be sent: ${otpError.message}. ` +
-        `They can still request one themselves at /client-login.`
-    );
-  }
+  revalidatePath("/coach/clients");
+  return password;
+}
+
+export async function resetClientPassword(clientId: string): Promise<string> {
+  const { supabase, user } = await requireCoach();
+
+  const { data: client, error: clientError } = await supabase
+    .from("clients")
+    .select("id, user_id")
+    .eq("id", clientId)
+    .eq("coach_id", user.id)
+    .single();
+  if (clientError || !client) throw new Error("Client not found.");
+  if (!client.user_id) throw new Error("This client doesn't have an account yet.");
+
+  const admin = createAdminClient();
+  const password = generatePassword();
+
+  const { error } = await admin.auth.admin.updateUserById(client.user_id, { password });
+  if (error) throw new Error(error.message);
 
   revalidatePath("/coach/clients");
+  return password;
 }
 
 export async function deleteClient(clientId: string) {

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { createCoach, setCoachActive, type CoachRow } from "@/app/admin/actions";
+import { createCoach, resetCoachPassword, setCoachActive, type CoachRow } from "@/app/admin/actions";
+import PasswordDisplay from "@/components/PasswordDisplay";
 import type { SubscriptionStatus } from "@/lib/types";
 
 function fmtDate(iso: string) {
@@ -67,6 +68,7 @@ function CoachCard({ coach }: { coach: CoachRow }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [showReset, setShowReset] = useState(false);
 
   function handleToggleActive() {
     setError(null);
@@ -116,7 +118,13 @@ function CoachCard({ coach }: { coach: CoachRow }) {
 
       {error && <p className="font-body text-xs text-iron-orange">{error}</p>}
 
-      <div className="mt-2 flex justify-end">
+      <div className="mt-2 flex items-center justify-between">
+        <button
+          onClick={() => setShowReset(true)}
+          className="font-body text-xs text-off-white/40 hover:text-iron-orange"
+        >
+          Reset password
+        </button>
         <button
           onClick={handleToggleActive}
           disabled={isPending}
@@ -129,6 +137,78 @@ function CoachCard({ coach }: { coach: CoachRow }) {
           {isPending ? "Saving..." : coach.active ? "Deactivate" : "Reactivate"}
         </button>
       </div>
+
+      {showReset && <ResetCoachPasswordModal coach={coach} onClose={() => setShowReset(false)} />}
+    </div>
+  );
+}
+
+function ResetCoachPasswordModal({ coach, onClose }: { coach: CoachRow; onClose: () => void }) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [password, setPassword] = useState<string | null>(null);
+
+  function handleReset() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const generated = await resetCoachPassword(coach.id);
+        setPassword(generated);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not reset this coach's password.");
+      }
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-sm rounded-xl border border-off-white/10 bg-graphite p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="font-heading text-lg">Reset password for {coach.fullName}</h2>
+        {password ? (
+          <>
+            <p className="mt-3 font-body text-sm text-off-white/70">
+              New password generated — their old one no longer works. Copy this and send it to
+              them yourself; it won&rsquo;t be shown again.
+            </p>
+            <PasswordDisplay password={password} />
+            <div className="mt-4 flex justify-end">
+              <button
+                onClick={onClose}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white"
+              >
+                Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 font-body text-sm text-off-white/60">
+              Generates a new password for this coach&rsquo;s login. Their current password stops
+              working immediately.
+            </p>
+            {error && <p className="mt-2 font-body text-xs text-iron-orange">{error}</p>}
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded border border-off-white/20 px-3 py-1.5 font-body text-sm text-off-white/80"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReset}
+                disabled={isPending}
+                className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+              >
+                {isPending ? "Resetting..." : "Reset password"}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -139,15 +219,15 @@ function AddCoachModal({ onClose }: { onClose: () => void }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [password, setPassword] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
       try {
-        await createCoach(fullName, email);
-        setDone(true);
+        const generated = await createCoach(fullName, email);
+        setPassword(generated);
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not create this coach's account.");
@@ -162,13 +242,15 @@ function AddCoachModal({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-heading text-lg">Add a coach</h2>
-        {done ? (
+        {password ? (
           <>
             <p className="mt-3 font-body text-sm text-off-white/70">
-              Account created and a sign-in code has been emailed to {email}. They sign in at{" "}
-              <span className="font-mono text-off-white">/client-login</span> with that email —
-              no password needed.
+              Account created for {email}. Copy this password and send it to them yourself (text,
+              email, in person) — it won&rsquo;t be shown again. They sign in at{" "}
+              <span className="font-mono text-off-white">/login</span> with this email and
+              password.
             </p>
+            <PasswordDisplay password={password} />
             <div className="mt-4 flex justify-end">
               <button
                 onClick={onClose}
@@ -181,7 +263,8 @@ function AddCoachModal({ onClose }: { onClose: () => void }) {
         ) : (
           <form onSubmit={handleSubmit}>
             <p className="mt-2 font-body text-sm text-off-white/60">
-              Creates their account and emails them a sign-in code right away.
+              Creates their account with a generated password, shown once here for you to pass
+              along. No email is sent — you relay it yourself.
             </p>
             <label htmlFor="coachName" className="mt-4 block font-body text-xs text-off-white/60">
               Coach&rsquo;s name
@@ -220,7 +303,7 @@ function AddCoachModal({ onClose }: { onClose: () => void }) {
                 disabled={isPending}
                 className="rounded bg-iron-orange px-3 py-1.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
               >
-                {isPending ? "Creating..." : "Create & send invite"}
+                {isPending ? "Creating..." : "Create login"}
               </button>
             </div>
           </form>
