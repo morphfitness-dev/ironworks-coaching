@@ -234,6 +234,19 @@ set).
 - **Client dashboard** (`/client`) — a read-only view of the signed-in client's own
   upcoming and past sessions, strength and breath alike. Shows an empty state until the
   coach creates that client's login.
+- **Guided session player** (a "▶ Play session" button on any session in `/client`) —
+  full-screen, auto-advancing video playback through a session's drills/exercises in
+  block order, like a guided class. One persistent `<video>` element (swapping `src`
+  between items, not remounting) so autoplay permission from the first tap carries
+  through the whole session; falls back to a "Tap to play" button if the browser still
+  blocks it (common for the very first video). A drill/exercise with no uploaded video
+  shows its description for 8 seconds, then moves on automatically. "Auto-play next" can
+  be switched off to require a manual tap between each one. Leaving early does not mark
+  anything done — there's no client-side "mark complete" action today, coach-side only.
+  Shared between strength and breath sessions (`components/client/SessionPlayer.tsx`),
+  with a thin builder per session type. No client-side screening flag exists for
+  breath-hold drills — see `components/coach/BreathLibraryBrowser.tsx`'s safety badge for
+  the only place that's surfaced today (a coach-facing warning, not an automatic gate).
 - **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
   `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
   records a short resting session, and computes **RMSSD** (root mean square of successive
@@ -274,6 +287,9 @@ set).
 /components/ClientCodeLoginForm.tsx  Dormant OTP-code sign-in UI, only /client-login uses it
 /components/PasswordDisplay.tsx    Copyable one-time password display (coach + admin)
 /components/BillingActions.tsx     Subscribe / Manage billing buttons (calls Stripe actions)
+/components/client/SessionPlayer.tsx          Shared full-screen guided-session video player
+/components/client/BreathSessionPlayer.tsx    Builds player items from a breath session
+/components/client/StrengthSessionPlayer.tsx  Builds player items from a strength session
 /lib/password.ts                   Generates the one-time passwords shown to coach/admin
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy

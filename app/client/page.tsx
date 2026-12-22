@@ -2,6 +2,8 @@ import { requireRole } from "@/lib/auth";
 import { catInfo, exById, phaseInfo } from "@/lib/data/exercises";
 import { drillById, pillarInfo } from "@/lib/data/breathDrills";
 import HrvMonitor from "@/components/HrvMonitor";
+import BreathSessionPlayerLauncher from "@/components/client/BreathSessionPlayer";
+import StrengthSessionPlayerLauncher from "@/components/client/StrengthSessionPlayer";
 import {
   BREATH_BLOCKS,
   type BreathRow,
@@ -73,6 +75,20 @@ export default async function ClientDashboard() {
     .eq("client_id", client.id)
     .order("recorded_at", { ascending: false });
 
+  // Any signed-in user can read breath_drill_videos / exercise_videos (both
+  // have the same "auth.uid() is not null" select policy) — no RLS
+  // widening needed. Converted to plain objects since a Map isn't
+  // serializable across the server/client component boundary.
+  const { data: drillVideos } = await supabase.from("breath_drill_videos").select("drill_id, video_url");
+  const videoByDrillId: Record<string, string> = Object.fromEntries(
+    (drillVideos ?? []).map((v) => [v.drill_id, v.video_url])
+  );
+
+  const { data: exerciseVideos } = await supabase.from("exercise_videos").select("exercise_id, video_url");
+  const videoByExerciseId: Record<number, string> = Object.fromEntries(
+    (exerciseVideos ?? []).map((v) => [v.exercise_id, v.video_url])
+  );
+
   const sessionsById = new Map((sessions ?? []).map((s) => [s.id, s as TrainingSession]));
   const breathSessionsById = new Map(
     (breathSessions ?? []).map((s) => [s.id, s as BreathSession])
@@ -104,6 +120,8 @@ export default async function ClientDashboard() {
                 breathSession={
                   e.session_type === "breath" ? breathSessionsById.get(e.breath_session_id ?? "") : undefined
                 }
+                videoByDrillId={videoByDrillId}
+                videoByExerciseId={videoByExerciseId}
               />
             ))}
           </div>
@@ -124,6 +142,8 @@ export default async function ClientDashboard() {
                 breathSession={
                   e.session_type === "breath" ? breathSessionsById.get(e.breath_session_id ?? "") : undefined
                 }
+                videoByDrillId={videoByDrillId}
+                videoByExerciseId={videoByExerciseId}
                 past
               />
             ))}
@@ -147,11 +167,15 @@ function ScheduleCard({
   entry,
   session,
   breathSession,
+  videoByDrillId,
+  videoByExerciseId,
   past,
 }: {
   entry: ScheduleEntry;
   session: TrainingSession | undefined;
   breathSession: BreathSession | undefined;
+  videoByDrillId: Record<string, string>;
+  videoByExerciseId: Record<number, string>;
   past?: boolean;
 }) {
   const name = session?.name ?? breathSession?.name ?? "(deleted session)";
@@ -180,6 +204,9 @@ function ScheduleCard({
       {entry.note && <p className="mt-2 font-body text-sm text-off-white/60">{entry.note}</p>}
       {session && (
         <div className="mt-3 flex flex-col gap-4">
+          <div>
+            <StrengthSessionPlayerLauncher session={session} videoByExerciseId={videoByExerciseId} />
+          </div>
           <SectionRows title="Warm-Up" rows={session.warmup} />
           <SectionRows title="Main Block" rows={session.main} />
           <SectionRows title="Core" rows={session.core} />
@@ -190,6 +217,9 @@ function ScheduleCard({
       )}
       {breathSession && (
         <div className="mt-3 flex flex-col gap-4">
+          <div>
+            <BreathSessionPlayerLauncher session={breathSession} videoByDrillId={videoByDrillId} />
+          </div>
           {BREATH_BLOCKS.map((block) => (
             <BreathSectionRows
               key={block}
