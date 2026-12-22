@@ -34,9 +34,11 @@ function buildItems(session: BreathSession, videoByDrillId: Record<string, strin
 export default function BreathSessionPlayerLauncher({
   session,
   videoByDrillId,
+  scheduleEntryId,
 }: {
   session: BreathSession;
   videoByDrillId: Record<string, string>;
+  scheduleEntryId: string;
 }) {
   const [open, setOpen] = useState(false);
   const items = buildItems(session, videoByDrillId);
@@ -55,6 +57,7 @@ export default function BreathSessionPlayerLauncher({
           items={items}
           onClose={() => setOpen(false)}
           safetyNote="Stop and breathe normally if you feel dizzy, lightheaded, faint or unwell."
+          scheduleEntryId={scheduleEntryId}
         />
       )}
     </>

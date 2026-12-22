@@ -33,9 +33,11 @@ function buildItems(session: TrainingSession, videoByExerciseId: Record<number, 
 export default function StrengthSessionPlayerLauncher({
   session,
   videoByExerciseId,
+  scheduleEntryId,
 }: {
   session: TrainingSession;
   videoByExerciseId: Record<number, string>;
+  scheduleEntryId: string;
 }) {
   const [open, setOpen] = useState(false);
   const items = buildItems(session, videoByExerciseId);
@@ -49,7 +51,9 @@ export default function StrengthSessionPlayerLauncher({
       >
         ▶ Play session
       </button>
-      {open && <SessionPlayer items={items} onClose={() => setOpen(false)} />}
+      {open && (
+        <SessionPlayer items={items} onClose={() => setOpen(false)} scheduleEntryId={scheduleEntryId} />
+      )}
     </>
   );
 }

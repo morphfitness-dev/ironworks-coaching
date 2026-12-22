@@ -93,6 +93,8 @@ export type ScheduleEntry = {
   time: string;
   note: string;
   done: boolean;
+  done_at: string | null;
+  comfort: number | null;
   created_at: string;
 };
 

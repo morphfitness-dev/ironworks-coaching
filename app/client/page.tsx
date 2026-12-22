@@ -205,7 +205,11 @@ function ScheduleCard({
       {session && (
         <div className="mt-3 flex flex-col gap-4">
           <div>
-            <StrengthSessionPlayerLauncher session={session} videoByExerciseId={videoByExerciseId} />
+            <StrengthSessionPlayerLauncher
+              session={session}
+              videoByExerciseId={videoByExerciseId}
+              scheduleEntryId={entry.id}
+            />
           </div>
           <SectionRows title="Warm-Up" rows={session.warmup} />
           <SectionRows title="Main Block" rows={session.main} />
@@ -218,7 +222,11 @@ function ScheduleCard({
       {breathSession && (
         <div className="mt-3 flex flex-col gap-4">
           <div>
-            <BreathSessionPlayerLauncher session={breathSession} videoByDrillId={videoByDrillId} />
+            <BreathSessionPlayerLauncher
+              session={breathSession}
+              videoByDrillId={videoByDrillId}
+              scheduleEntryId={entry.id}
+            />
           </div>
           {BREATH_BLOCKS.map((block) => (
             <BreathSectionRows

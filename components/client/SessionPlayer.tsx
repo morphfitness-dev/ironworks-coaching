@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { completeSession } from "@/app/client/actions";
 
 const NO_VIDEO_SECONDS = 8;
 const COUNTDOWN_SECONDS = 3;
@@ -24,11 +26,14 @@ export default function SessionPlayer({
   items,
   onClose,
   safetyNote,
+  scheduleEntryId,
 }: {
   items: PlayerItem[];
   onClose: () => void;
   safetyNote?: string;
+  scheduleEntryId: string;
 }) {
+  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [index, setIndex] = useState(0);
   const [autoplayNext, setAutoplayNext] = useState(true);
@@ -38,6 +43,9 @@ export default function SessionPlayer({
   const [noVideoSecondsLeft, setNoVideoSecondsLeft] = useState<number | null>(null);
   const [showNextButton, setShowNextButton] = useState(false);
   const [done, setDone] = useState(false);
+  const [comfort, setComfort] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, startSaving] = useTransition();
 
   const current = items[index];
   const isLast = index === items.length - 1;
@@ -118,17 +126,59 @@ export default function SessionPlayer({
     }
   }
 
+  function handleSaveAndFinish() {
+    setSaveError(null);
+    startSaving(async () => {
+      try {
+        await completeSession(scheduleEntryId, comfort);
+        router.refresh();
+        onClose();
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Could not save. Please try again.");
+      }
+    });
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black text-off-white">
       {done ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-          <h2 className="font-heading text-2xl">Session complete</h2>
-          <button
-            onClick={onClose}
-            className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white"
-          >
-            Close
-          </button>
+        <div className="flex flex-1 flex-col items-center justify-center gap-5 px-4 text-center">
+          <h2 className="font-heading text-2xl">How comfortable was that?</h2>
+          <p className="font-body text-sm text-off-white/60">1 easy, 5 hard</p>
+          <div className="flex gap-3">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setComfort(n)}
+                aria-pressed={comfort === n}
+                className={`flex h-12 w-12 items-center justify-center rounded-full border font-heading text-lg ${
+                  comfort === n
+                    ? "border-iron-orange bg-iron-orange text-off-white"
+                    : "border-off-white/20 text-off-white/80"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          {saveError && <p className="max-w-sm font-body text-sm text-red-400">{saveError}</p>}
+          <div className="flex flex-col items-center gap-3">
+            <button
+              onClick={handleSaveAndFinish}
+              disabled={isSaving}
+              className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white disabled:opacity-50"
+            >
+              {isSaving ? "Saving…" : "Save and finish"}
+            </button>
+            <button
+              onClick={onClose}
+              disabled={isSaving}
+              className="font-body text-sm text-off-white/60 hover:text-off-white disabled:opacity-50"
+            >
+              Close without saving
+            </button>
+          </div>
         </div>
       ) : (
         <>

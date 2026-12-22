@@ -70,6 +70,12 @@ In the Supabase SQL editor, run, in order:
     one regardless of your billing timeline** — `requireRole()` (used by every
     role-protected page) selects `subscription_status`, so the app breaks for everyone
     if this column doesn't exist yet. It's purely additive and safe to run any time.
+11. `supabase/migrations/011_client_session_complete.sql` — adds `done_at` and `comfort`
+    (a 1-5 int, nullable) to `schedule`, plus a new RLS policy letting a client update only
+    their *own* schedule row, and a `BEFORE UPDATE` trigger that blocks a client from
+    changing anything on that row besides `done`/`done_at`/`comfort` (RLS alone can't
+    restrict which *columns* are writable, only which rows). The coach's existing
+    unrestricted write access to `schedule` is unchanged.
 
 ### Stripe billing setup
 
@@ -241,12 +247,23 @@ set).
   through the whole session; falls back to a "Tap to play" button if the browser still
   blocks it (common for the very first video). A drill/exercise with no uploaded video
   shows its description for 8 seconds, then moves on automatically. "Auto-play next" can
-  be switched off to require a manual tap between each one. Leaving early does not mark
-  anything done — there's no client-side "mark complete" action today, coach-side only.
-  Shared between strength and breath sessions (`components/client/SessionPlayer.tsx`),
-  with a thin builder per session type. No client-side screening flag exists for
-  breath-hold drills — see `components/coach/BreathLibraryBrowser.tsx`'s safety badge for
-  the only place that's surfaced today (a coach-facing warning, not an automatic gate).
+  be switched off to require a manual tap between each one. Shared between strength and
+  breath sessions (`components/client/SessionPlayer.tsx`), with a thin builder per
+  session type. No client-side screening flag exists for breath-hold drills — see
+  `components/coach/BreathLibraryBrowser.tsx`'s safety badge for the only place that's
+  surfaced today (a coach-facing warning, not an automatic gate).
+- **Post-session check** (end of the guided player) — after the last drill/exercise, the
+  client rates how comfortable the session felt (1 easy – 5 hard) and taps "Save and
+  finish," which marks that schedule entry done (feeding the same `done`/`done_at` the
+  coach's calendar and the Activity/usage summaries already read — so a client actually
+  finishing a session now shows up there, not just a coach manually checking it off) and
+  records the rating. "Close without saving" exits without marking anything done. A
+  failed save shows a plain error and keeps the rating on screen so nothing is lost. Only
+  `done`, `done_at`, and `comfort` are writable by the client — a `BEFORE UPDATE` trigger
+  (migration `011`) blocks any other column, since the RLS policy alone only restricts
+  *which row*, not which columns on it. No free text, health details, IP address, or
+  device info is ever stored — just the rating and a timestamp
+  (`app/client/actions.ts`'s `completeSession`).
 - **Heart Rate Variability** (coach: `/coach/clients/[id]/hrv`; client: a section on
   `/client`) — connects to a Bluetooth heart rate monitor via the Web Bluetooth API,
   records a short resting session, and computes **RMSSD** (root mean square of successive
