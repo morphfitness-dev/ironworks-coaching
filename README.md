@@ -36,6 +36,13 @@ get each of these from your Stripe dashboard):
 - `STRIPE_PRICE_ID` — the recurring Price coaches are charged
 - `STRIPE_WEBHOOK_SECRET` — verifies that webhook requests really came from Stripe
 
+Optionally, to turn on the interactive guided breath drills (see the Features section
+below):
+
+- `ENABLE_GUIDED_BREATH_DRILLS` — leave unset (or `false`) to change nothing; set to
+  `"true"` to use them in place of a plain video for the 21 drills that have one. No
+  database involved either way — flipping it back off fully reverts the behavior.
+
 ### 3. Run the database migrations
 
 In the Supabase SQL editor, run, in order:
@@ -268,6 +275,20 @@ set).
   session type. No client-side screening flag exists for breath-hold drills — see
   `components/coach/BreathLibraryBrowser.tsx`'s safety badge for the only place that's
   surfaced today (a coach-facing warning, not an automatic gate).
+- **Guided breath drills** (21 of the breath library's drills, behind `ENABLE_GUIDED_BREATH_DRILLS`
+  — off by default) — in place of a plain video, these play as an interactive, self-paced
+  guide: a "breathing orb" animation timed by synthesised audio cues, optional before/after
+  check-ins, and a built-in safety flow if the client stops early. Each is one static HTML
+  file (`public/breath-guides/*.html`, ported from a pre-alpha build of this app — no server
+  code of ours runs for them) shown in an iframe inside the session player, opened with
+  `?assignmentId=<schedule entry id>` so the page recognizes it's embedded (hides its own
+  back link, shows its own "Save & finish"). Because these are multi-minute, self-paced
+  practices rather than a short clip, the player never auto-advances past one — it waits for
+  the page's own completion message (`window.postMessage({tbc: true, ...})`, a convention
+  the drill files define) and then shows a manual "Continue" button. The id → file mapping
+  lives in `lib/data/breathGuides.ts`; turning the flag off (or deleting the files) fully
+  reverts every drill to its previous video/no-video behavior — no migration, no stored
+  data, nothing in the database is involved either way.
 - **Post-session check** (end of the guided player) — after the last drill/exercise, the
   client rates how comfortable the session felt (1 easy – 5 hard) and taps "Save and
   finish," which marks that schedule entry done (feeding the same `done`/`done_at` the
@@ -326,9 +347,11 @@ set).
 /components/client/SessionPlayer.tsx          Shared full-screen guided-session video player
 /components/client/BreathSessionPlayer.tsx    Builds player items from a breath session
 /components/client/StrengthSessionPlayer.tsx  Builds player items from a strength session
+/public/breath-guides/*.html        Interactive guided-drill pages (ENABLE_GUIDED_BREATH_DRILLS)
 /lib/password.ts                   Generates the one-time passwords shown to coach/admin
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
+/lib/data/breathGuides.ts          Drill id → guided-page path map + the feature-flag check
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/supabase/admin.ts             Service-role client (server-only; client account creation)

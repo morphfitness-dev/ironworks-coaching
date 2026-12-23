@@ -15,6 +15,10 @@ export type PlayerItem = {
   notes: string;
   description: string;
   videoUrl: string | null;
+  /** An interactive, self-paced guide page (iframe) instead of a video —
+   * see lib/data/breathGuides.ts. Optional so strength items (and breath
+   * items with no guide) never need to set it. */
+  guideUrl?: string | null;
 };
 
 // Shared full-screen "guided class" player for both breath drills and
@@ -35,6 +39,7 @@ export default function SessionPlayer({
 }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [index, setIndex] = useState(0);
   const [autoplayNext, setAutoplayNext] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
@@ -42,6 +47,7 @@ export default function SessionPlayer({
   const [countdown, setCountdown] = useState<number | null>(null);
   const [noVideoSecondsLeft, setNoVideoSecondsLeft] = useState<number | null>(null);
   const [showNextButton, setShowNextButton] = useState(false);
+  const [guideDone, setGuideDone] = useState(false);
   const [done, setDone] = useState(false);
   const [comfort, setComfort] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -59,6 +65,7 @@ export default function SessionPlayer({
   function goTo(nextIndex: number) {
     clearAdvanceTimers();
     setNeedsTap(false);
+    setGuideDone(false);
     if (nextIndex >= items.length) {
       setDone(true);
       return;
@@ -78,7 +85,7 @@ export default function SessionPlayer({
   }, [index, done]);
 
   useEffect(() => {
-    if (done || current.videoUrl) return;
+    if (done || current.videoUrl || current.guideUrl) return;
     setNoVideoSecondsLeft(NO_VIDEO_SECONDS);
     const start = Date.now();
     const interval = setInterval(() => {
@@ -92,7 +99,24 @@ export default function SessionPlayer({
     }, 250);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, done, current.videoUrl]);
+  }, [index, done, current.videoUrl, current.guideUrl]);
+
+  // A guide page reports completion via postMessage (it is self-paced and
+  // multi-minute, so — unlike a short clip — this never auto-advances; the
+  // client gets a manual "Continue" once it fires. See
+  // lib/data/breathGuides.ts for the message contract these pages define.
+  useEffect(() => {
+    if (done || !current.guideUrl) return;
+    function onMessage(e: MessageEvent) {
+      if (!iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
+      if (e.data && typeof e.data === "object" && e.data.tbc) {
+        setGuideDone(true);
+      }
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, done, current.guideUrl]);
 
   function handleEnded() {
     if (autoplayNext) {
@@ -208,54 +232,78 @@ export default function SessionPlayer({
           </div>
 
           <div className="relative mt-3 flex flex-1 items-center justify-center bg-black px-4">
-            <video
-              ref={videoRef}
-              onEnded={handleEnded}
-              onPause={() => setIsPaused(true)}
-              onPlay={() => setIsPaused(false)}
-              playsInline
-              className={`max-h-full max-w-full ${current.videoUrl ? "" : "hidden"}`}
-            />
-            {!current.videoUrl && (
-              <div className="max-w-sm rounded-lg border border-off-white/10 bg-black/40 p-5 text-center">
-                <p className="font-body text-sm text-off-white/50">No video for this drill</p>
-                {current.description && (
-                  <p className="mt-2 font-body text-sm text-off-white/70">{current.description}</p>
+            {current.guideUrl ? (
+              <>
+                <iframe
+                  ref={iframeRef}
+                  key={current.key}
+                  src={`${current.guideUrl}?assignmentId=${encodeURIComponent(scheduleEntryId)}`}
+                  title={current.name}
+                  className="absolute inset-0 h-full w-full border-0"
+                />
+                {guideDone && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+                    <button
+                      onClick={() => goTo(index + 1)}
+                      className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white"
+                    >
+                      Continue: {items[index + 1]?.name ?? "Finish"}
+                    </button>
+                  </div>
                 )}
-                {noVideoSecondsLeft !== null && (
-                  <p className="mt-3 font-mono text-xs text-off-white/40">
-                    Next drill in {noVideoSecondsLeft}s
-                  </p>
+              </>
+            ) : (
+              <>
+                <video
+                  ref={videoRef}
+                  onEnded={handleEnded}
+                  onPause={() => setIsPaused(true)}
+                  onPlay={() => setIsPaused(false)}
+                  playsInline
+                  className={`max-h-full max-w-full ${current.videoUrl ? "" : "hidden"}`}
+                />
+                {!current.videoUrl && (
+                  <div className="max-w-sm rounded-lg border border-off-white/10 bg-black/40 p-5 text-center">
+                    <p className="font-body text-sm text-off-white/50">No video for this drill</p>
+                    {current.description && (
+                      <p className="mt-2 font-body text-sm text-off-white/70">{current.description}</p>
+                    )}
+                    {noVideoSecondsLeft !== null && (
+                      <p className="mt-3 font-mono text-xs text-off-white/40">
+                        Next drill in {noVideoSecondsLeft}s
+                      </p>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
-            {needsTap && (
-              <button
-                onClick={handleTapToPlay}
-                className="absolute inset-0 flex items-center justify-center bg-black/60"
-              >
-                <span className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white">
-                  Tap to play
-                </span>
-              </button>
-            )}
-            {countdown !== null && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-center">
-                <p className="font-body text-sm text-off-white/70">
-                  Up next: {items[index + 1]?.name ?? "Session complete"}
-                </p>
-                <p className="font-heading text-4xl">{countdown}</p>
-              </div>
-            )}
-            {showNextButton && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/70">
-                <button
-                  onClick={() => goTo(index + 1)}
-                  className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white"
-                >
-                  Next: {items[index + 1]?.name ?? "Finish"}
-                </button>
-              </div>
+                {needsTap && (
+                  <button
+                    onClick={handleTapToPlay}
+                    className="absolute inset-0 flex items-center justify-center bg-black/60"
+                  >
+                    <span className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white">
+                      Tap to play
+                    </span>
+                  </button>
+                )}
+                {countdown !== null && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 text-center">
+                    <p className="font-body text-sm text-off-white/70">
+                      Up next: {items[index + 1]?.name ?? "Session complete"}
+                    </p>
+                    <p className="font-heading text-4xl">{countdown}</p>
+                  </div>
+                )}
+                {showNextButton && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+                    <button
+                      onClick={() => goTo(index + 1)}
+                      className="rounded bg-iron-orange px-5 py-2.5 font-heading text-sm uppercase tracking-wide text-off-white"
+                    >
+                      Next: {items[index + 1]?.name ?? "Finish"}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
 

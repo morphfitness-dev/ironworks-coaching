@@ -17,7 +17,8 @@ const BLOCK_LABELS: Record<BreathBlock, string> = {
 function buildItems(
   session: BreathSession,
   videoByDrillId: Record<string, string>,
-  customDrills: BreathDrill[]
+  customDrills: BreathDrill[],
+  guideUrlByDrillId: Record<string, string>
 ): PlayerItem[] {
   return BREATH_BLOCKS.flatMap((block) =>
     (session[block] ?? []).map((row, i) => {
@@ -30,6 +31,7 @@ function buildItems(
         notes: row.notes,
         description: drill?.description ?? "",
         videoUrl: videoByDrillId[row.drillId] ?? null,
+        guideUrl: guideUrlByDrillId[row.drillId] ?? null,
       };
     })
   );
@@ -40,14 +42,16 @@ export default function BreathSessionPlayerLauncher({
   videoByDrillId,
   scheduleEntryId,
   customDrills = [],
+  guideUrlByDrillId = {},
 }: {
   session: BreathSession;
   videoByDrillId: Record<string, string>;
   scheduleEntryId: string;
   customDrills?: BreathDrill[];
+  guideUrlByDrillId?: Record<string, string>;
 }) {
   const [open, setOpen] = useState(false);
-  const items = buildItems(session, videoByDrillId, customDrills);
+  const items = buildItems(session, videoByDrillId, customDrills, guideUrlByDrillId);
   if (!items.length) return null;
 
   return (

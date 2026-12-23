@@ -7,6 +7,7 @@ import {
   type BreathDrill,
   type CustomBreathDrillRow,
 } from "@/lib/data/breathDrills";
+import { BREATH_GUIDE_PATH, guidedBreathDrillsEnabled } from "@/lib/data/breathGuides";
 import HrvMonitor from "@/components/HrvMonitor";
 import BreathSessionPlayerLauncher from "@/components/client/BreathSessionPlayer";
 import StrengthSessionPlayerLauncher from "@/components/client/StrengthSessionPlayer";
@@ -103,6 +104,11 @@ export default async function ClientDashboard() {
     toBreathDrill(row as CustomBreathDrillRow)
   );
 
+  // Off by default — see lib/data/breathGuides.ts. When off, this is an
+  // empty object, so every drill resolves exactly as it did before this
+  // feature existed.
+  const guideUrlByDrillId: Record<string, string> = guidedBreathDrillsEnabled() ? BREATH_GUIDE_PATH : {};
+
   const sessionsById = new Map((sessions ?? []).map((s) => [s.id, s as TrainingSession]));
   const breathSessionsById = new Map(
     (breathSessions ?? []).map((s) => [s.id, s as BreathSession])
@@ -137,6 +143,7 @@ export default async function ClientDashboard() {
                 videoByDrillId={videoByDrillId}
                 videoByExerciseId={videoByExerciseId}
                 customDrills={customDrills}
+                guideUrlByDrillId={guideUrlByDrillId}
               />
             ))}
           </div>
@@ -160,6 +167,7 @@ export default async function ClientDashboard() {
                 videoByDrillId={videoByDrillId}
                 videoByExerciseId={videoByExerciseId}
                 customDrills={customDrills}
+                guideUrlByDrillId={guideUrlByDrillId}
                 past
               />
             ))}
@@ -186,6 +194,7 @@ function ScheduleCard({
   videoByDrillId,
   videoByExerciseId,
   customDrills,
+  guideUrlByDrillId,
   past,
 }: {
   entry: ScheduleEntry;
@@ -194,6 +203,7 @@ function ScheduleCard({
   videoByDrillId: Record<string, string>;
   videoByExerciseId: Record<number, string>;
   customDrills: BreathDrill[];
+  guideUrlByDrillId: Record<string, string>;
   past?: boolean;
 }) {
   const name = session?.name ?? breathSession?.name ?? "(deleted session)";
@@ -245,6 +255,7 @@ function ScheduleCard({
               videoByDrillId={videoByDrillId}
               scheduleEntryId={entry.id}
               customDrills={customDrills}
+              guideUrlByDrillId={guideUrlByDrillId}
             />
           </div>
           {BREATH_BLOCKS.map((block) => (

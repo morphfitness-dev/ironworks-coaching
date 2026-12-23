@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Functional Breathing Practice · The Breath Connection</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,300;0,400;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one centred column; setup screen scrolls, session screen is a single still stage around a breathing orb. */
+:root{
+  color-scheme:dark;
+  --forest:#0A1F1C; --forest2:#0D2622; --teal:#0A6B5E; --teal2:#0D8C7C;
+  --breath:#C8DDD9; --soft:rgba(200,221,217,.68); --faint:rgba(200,221,217,.42);
+  --line:rgba(200,221,217,.12); --card:rgba(200,221,217,.035); --white:#fff;
+  --accent:#12BFA8; --warn:#F2B35B;
+  --serif:'Playfair Display', Georgia, 'Times New Roman', serif;
+  --sans:'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--forest);color:var(--breath);
+  -webkit-font-smoothing:antialiased;line-height:1.55}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible,.opt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.screen{display:none;min-height:100%;
+  padding-block:4rem 2.2rem;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px))}
+.screen.active{display:block}
+.col{max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:1.15rem}
+
+/* ── setup ── */
+.eyebrow{font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+.eyebrow b{color:var(--accent);font-weight:500}
+h1{font-family:var(--serif);font-weight:300;font-size:clamp(1.7rem,5vw,2.3rem);line-height:1.15;text-wrap:balance}
+.sub{font-family:var(--serif);font-style:italic;color:var(--soft);font-size:.95rem}
+.lead{font-size:.95rem;color:var(--breath);max-width:60ch}
+.panel{border:1px solid var(--line);border-radius:1rem;background:var(--card);padding:1.05rem 1.15rem;display:flex;flex-direction:column;gap:.8rem}
+.panel h2{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:500}
+.pos{font-size:.9rem;color:var(--breath)}
+.pos b{color:var(--accent);font-weight:500}
+ol.steps{list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:.6rem}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:1.7rem 1fr;gap:.55rem;font-size:.92rem;align-items:start}
+ol.steps li::before{content:counter(s);width:1.55rem;height:1.55rem;border-radius:50%;border:1px solid var(--line);
+  display:grid;place-items:center;font-size:.72rem;color:var(--accent);margin-top:.05rem}
+.feel{font-size:.9rem;color:var(--soft);border-left:2px solid var(--accent);padding-left:.8rem}
+ul.stop{list-style:none;display:flex;flex-direction:column;gap:.35rem;font-size:.86rem;color:var(--soft)}
+ul.stop li{padding-left:1.1rem;position:relative}
+ul.stop li::before{content:"";position:absolute;left:0;top:.62em;width:.42rem;height:.42rem;border-radius:50%;background:var(--warn);opacity:.8}
+.safety{font-size:.78rem;color:var(--faint);line-height:1.5}
+
+.optlabel{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);font-weight:500}
+.optgrid{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.opt{border:1px solid var(--line);border-radius:.85rem;padding:.75rem .55rem .65rem;cursor:pointer;background:var(--card);
+  text-align:center;transition:background .2s,border-color .2s;color:var(--breath)}
+.opt:hover{background:rgba(200,221,217,.07)}
+.opt.sel{border-color:var(--accent);background:rgba(200,221,217,.08)}
+.opt .big{font-family:var(--serif);font-size:1.35rem;font-weight:300;line-height:1.2}
+.opt .small{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--soft);margin-top:.15rem}
+.opt .note{font-size:.72rem;color:var(--faint);margin-top:.3rem;line-height:1.35}
+
+.sound-head{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+.sound-name{font-family:var(--serif);font-size:1.15rem;font-weight:300}
+.sound-desc{font-size:.86rem;color:var(--soft)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.4rem .9rem}
+.legend div{font-size:.8rem;color:var(--soft);display:flex;gap:.5rem;align-items:baseline}
+.legend span.k{color:var(--accent);min-width:5.2rem;font-weight:500;font-size:.74rem;letter-spacing:.04em}
+.vol{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.vol label{font-size:.78rem;color:var(--faint)}
+.vol input{flex:1;min-width:140px;accent-color:var(--accent)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--breath);border-radius:50px;padding:.45rem 1rem;font-size:.8rem;cursor:pointer}
+.ghost:hover{border-color:var(--faint)}
+.begin{align-self:center;padding:.85rem 2.8rem;border-radius:50px;border:none;cursor:pointer;font-size:1rem;font-weight:500;
+  background:var(--teal);color:var(--white);transition:background .2s}
+.begin:hover{background:var(--teal2)}
+.back{align-self:flex-start;display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:50px;padding:.4rem .95rem}
+.back:hover,.back:focus-visible{color:var(--breath);border-color:var(--accent);outline:none}
+.why{font-size:.8rem;color:var(--faint);font-style:italic;font-family:var(--serif);line-height:1.6;text-align:center;max-width:52ch;align-self:center}
+
+/* ── session ── */
+#screen-sess.active{display:flex;align-items:center}
+#screen-sess .col{align-items:center;text-align:center;gap:.7rem;width:100%}
+.sess-badge{font-size:.66rem;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.sess-title{font-family:var(--serif);font-size:1.3rem;font-weight:300}
+.chips{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;min-height:1.6rem}
+.chip{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--line);border-radius:50px;padding:.22rem .7rem;color:var(--faint);transition:all .4s}
+.chip.on{border-color:var(--accent);color:var(--breath);background:rgba(200,221,217,.06)}
+.stage{width:min(280px,78vw);aspect-ratio:1;max-width:100%;position:relative}
+.stage canvas{width:100%;height:100%;display:block}
+.count{font-family:var(--serif);font-size:3.1rem;font-weight:300;line-height:1;min-height:3.2rem;font-variant-numeric:tabular-nums}
+.plabel{font-size:.9rem;letter-spacing:.12em;text-transform:uppercase;font-weight:500;min-height:1.3rem;color:var(--accent)}
+.phint{font-family:var(--serif);font-style:italic;font-size:.98rem;color:var(--breath);max-width:34ch;min-height:3rem;line-height:1.5}
+.pnext{font-size:.74rem;color:var(--faint);min-height:1rem}
+.track{width:min(240px,70vw);height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.fill{height:100%;width:0;background:var(--accent);transition:width .4s linear}
+.meta{font-size:.74rem;color:var(--faint);font-variant-numeric:tabular-nums;display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.btnrow{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;margin-top:.3rem}
+.btn{padding:.6rem 1.3rem;border-radius:50px;cursor:pointer;font-size:.86rem;font-weight:500;border:1.5px solid var(--line);background:transparent;color:var(--soft)}
+.btn:hover{color:var(--breath);border-color:var(--faint)}
+.btn.release{background:var(--accent);border-color:var(--accent);color:var(--forest)}
+.btn.release:hover{filter:brightness(1.1)}
+
+/* ── complete ── */
+#screen-done .col{align-items:center;text-align:center;padding-top:2rem}
+.done-title{font-family:var(--serif);font-size:2rem;font-weight:300}
+.stats{display:flex;gap:1.6rem;justify-content:center;flex-wrap:wrap;margin:.6rem 0}
+.stat{display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:4.5rem}
+.stat .v{font-family:var(--serif);font-size:1.8rem;font-weight:300;color:var(--accent);font-variant-numeric:tabular-nums}
+.stat .l{font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+.done-note{font-family:var(--serif);font-style:italic;color:var(--soft);max-width:40ch;line-height:1.7}
+
+.stopsheet{position:absolute;inset:0;background:rgba(10,31,28,.94);border:1px solid var(--line);border-radius:1rem;display:flex;flex-direction:column;gap:.45rem;align-items:stretch;justify-content:center;padding:1rem;z-index:3}
+.ss-q{font-family:var(--serif);font-size:1.05rem;margin-bottom:.3rem}
+.stopsheet .btn{padding:.5rem .8rem}
+.chk{display:flex;flex-direction:column;gap:.4rem}
+.chk-l{font-size:.86rem;color:var(--breath)}
+.rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35rem}
+.rate{border:1px solid var(--line);background:var(--card);color:var(--breath);border-radius:.6rem;padding:.45rem 0;font-size:.95rem;cursor:pointer;font-family:var(--serif)}
+.rate.sel{border-color:var(--accent);background:rgba(200,221,217,.1);color:var(--accent)}
+.ends{display:flex;justify-content:space-between;font-size:.7rem;color:var(--faint)}
+.numin{background:var(--card);border:1px solid var(--line);border-radius:.6rem;color:var(--breath);padding:.5rem .7rem;font-size:.95rem;width:9rem;max-width:100%;font-family:inherit}
+.banner{border:1px solid var(--warn);border-radius:.8rem;padding:.75rem .9rem;font-size:.86rem;color:var(--breath);background:rgba(242,179,91,.07)}
+@media (prefers-reduced-motion: reduce){ .fill{transition:none} }
+.homebtn{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top, 0px));left:max(12px, env(safe-area-inset-left, 0px));display:inline-flex;align-items:center;gap:.4rem;min-height:40px;padding:.45rem 1rem;border-radius:50px;font-size:.85rem;font-weight:500;text-decoration:none;color:var(--breath);background:rgba(10,31,28,.92);border:1px solid var(--accent);backdrop-filter:blur(6px)}
+.homebtn:hover,.homebtn:focus-visible{background:var(--accent);color:var(--forest);outline:none}
+#setup > a.back{display:none}
+</style>
+</head>
+<body>
+<a class="homebtn" id="homebtn" href="index.html">&larr; All drills</a>
+
+<div class="screen active" id="screen-setup"><div class="col" id="setup"></div></div>
+
+<div class="screen" id="screen-sess"><div class="col">
+  <div class="sess-badge" id="s-badge"></div>
+  <div class="sess-title" id="s-title"></div>
+  <div class="chips" id="s-chips"></div>
+  <div class="stage"><canvas id="cv"></canvas>
+    <div class="stopsheet" id="stopsheet" hidden><div class="ss-q">Why are you stopping?</div>
+      <button class="btn" data-r="just_stopping">Just stopping</button><button class="btn" data-r="dizzy_tingling">Dizzy or tingling</button>
+      <button class="btn" data-r="pain">Pain</button><button class="btn" data-r="distress">Feeling distressed</button>
+      <button class="btn release" data-r="keep">Keep going</button></div></div>
+  <div class="count" id="s-count" aria-live="off"></div>
+  <div class="plabel" id="s-label"></div>
+  <div class="phint" id="s-hint"></div>
+  <div class="pnext" id="s-next"></div>
+  <div class="track"><div class="fill" id="s-fill"></div></div>
+  <div class="meta"><span id="s-left"></span><span id="s-round"></span></div>
+  <div class="btnrow">
+    <button class="btn release" id="b-release" hidden>Breathe now</button>
+    <button class="btn" id="b-pause">Pause</button>
+    <button class="btn" id="b-mute">Mute</button>
+    <button class="btn" id="b-end">End</button>
+  </div>
+</div></div>
+
+<div class="screen" id="screen-done"><div class="col">
+  <div class="eyebrow" id="d-eyebrow"></div>
+  <div class="done-title">Session complete</div>
+  <div class="stats" id="d-stats"></div>
+  <div class="done-note" id="d-note"></div>
+  <div class="panel" id="d-checks" hidden style="width:100%;text-align:left"></div>
+  <button class="begin" id="b-save" hidden>Save &amp; finish</button>
+  <div class="safety" id="d-saved" hidden></div>
+  <div class="btnrow">
+    <button class="begin" id="b-again">Practise again</button>
+    <button class="ghost" id="b-settings">Change settings</button>
+    <a class="ghost" href="index.html" style="text-decoration:none;display:inline-flex;align-items:center">&larr; All drills</a>
+  </div>
+</div></div>
+
+<script>
+/* ═══════════════ DRILL CONFIG (generated) ═══════════════ */
+var DRILL = {
+  code:'FB06', title:'Functional Breathing Practice', subtitle:'Light, low and slow in one session. Two ways to practise.',
+  category:'Functional Breathing · Integration', accent:'#A78BFA',
+  purpose:'This is where the three parts of good breathing come together. <b>Light</b> (breathe less air), <b>low</b> (belly and lower ribs move) and <b>slow</b> (a calm rhythm). <b>Example 1</b> adds them one at a time. <b>Example 2</b> practises all three together from the start, for when you already know each one.',
+  position:'Sit upright on a chair, feet flat, shoulders relaxed, mouth closed. One hand on your belly, one on your chest, if that helps.',
+  steps:[
+    '<b>Light:</b> make each breath softer and smaller, until you feel a gentle wish for more air.',
+    '<b>Low:</b> as you breathe in, your belly and lower ribs move out into your hand. Your chest hand hardly moves.',
+    '<b>Slow:</b> follow the circle. About 4 seconds in and 6 seconds out.',
+    'The words at the top of the screen light up to show which parts you are practising right now.',
+    'If anything feels forced, take a few normal breaths and start again more gently.'
+  ],
+  feel:'Calm, steady and warm. A mild wish for more air, with your belly moving gently and your chest and shoulders quiet.',
+  stopIf:['you feel dizzy, light-headed or tingly','the wish for air turns stressful','your breathing gets jerky or you need to gasp'],
+  options:[
+    {key:'ex', label:'Practice', def:0, choices:[
+      {v:1, big:'Example 1', small:'build it up', note:'Add light, then low, then slow'},
+      {v:2, big:'Example 2', small:'all together', note:'All three from the start'}]},
+    {key:'mins', label:'Session length', def:0, choices:[
+      {v:5, big:'5', small:'min'},{v:10, big:'10', small:'min'}]}
+  ],
+  chips:['Light','Low','Slow'],
+  sound:{theme:'ground', name:'Grounded',
+    desc:'Warm, steady tones with a calm, earthy feel. The sound grows as you add each part: soft air for light breathing, a deep hum for belly breathing, then a fuller tone and rhythm for slow breathing.',
+    key:[['Air layer','Light'],['Deep hum','Low'],['Fuller tone','Slow'],['Rising glide','breathe in'],['Falling glide','breathe out'],['Three bells','a new part is added']]},
+  build:function(o){
+    var T=o.mins*60-10-12, a=[P('prep',10,'Get ready','Sit tall. One hand on your belly, one on your chest. Breathe through your nose.')];
+    var INL=['Small, soft breath in. Belly moves out.','Breathe in a little less than you want.','Belly and lower ribs widen. Chest stays still.'];
+    var OUTL=['Long, relaxed breath out.','Let it fall away slowly.','Easy, lazy breath out through your nose.'];
+    if(o.ex===1){
+      var seg=Math.round(T/4);
+      a.push(P('light',seg,'Light','Breathe less air than you want. Small, soft, quiet breaths.',{chips:['Light'],pace:[2.5,3.5]}));
+      a=a.concat(cycles(seg,3,4,['Soft breath in. Let your belly move out.','Small breath into your lower ribs.'],['Breathe out. Belly softens.','Easy breath out.'],{chips:['Light','Low']}));
+      a=a.concat(cycles(T-2*seg,4,6,INL,OUTL,{chips:['Light','Low','Slow']}));
+    } else {
+      a=a.concat(cycles(T,4,6,INL,OUTL,{chips:['Light','Low','Slow']}));
+    }
+    a.push(P('easy',12,'Breathe normally','Let go and breathe naturally. Notice how you feel.'));
+    return a;
+  },
+  stats:['mins','breaths'],
+  doneNote:'This is what functional breathing feels like: light, low and slow. The aim over the coming weeks is for this to become how you breathe all day, without thinking.',
+  why:'Breathing lightly keeps carbon dioxide at a healthy level, breathing low uses the diaphragm efficiently, and a slow rhythm tends to calm the nervous system. Together they make breathing efficient and relaxed.'
+};
+
+</script>
+<script>
+/* ═══════════════ HELPERS USED BY DRILL BUILDERS ═══════════════ */
+function P(t, d, label, hint, x){ var p={t:t,d:d,label:label,hint:hint||''}; if(x){for(var k in x)p[k]=x[k];} return p; }
+/* Paced in/out cycles filling `secs`. */
+function cycles(secs, i, o, hin, hout, x){
+  var out=[], n=Math.max(1, Math.round(secs/(i+o)));
+  var pick=function(h,k){ return Array.isArray(h)?h[Math.floor(k/2)%h.length]:h; };
+  for(var k=0;k<n;k++){ out.push(P('in',i,(x&&x.inLabel)||'Breathe in',pick(hin,k),x)); out.push(P('out',o,(x&&x.outLabel)||'Breathe out',pick(hout,k),x)); }
+  return out;
+}
+/* Long "breathe light" blocks with short normal-breathing breaks. */
+function lightBlocks(total, block, rest, hint, pace, x){
+  var out=[], left=total, r=1, n=0, tmp=total;
+  while(tmp>0){ n++; tmp-=block; if(tmp>0) tmp-=rest; }
+  while(left>0){
+    var b=Math.min(block,left); if(left-b < 25 && left-b>0) b=left;
+    out.push(P('light',b,'Breathe light',hint,Object.assign({pace:pace, round:r, rounds:n},x||{})));
+    left-=b;
+    if(left>0){ var rr=Math.min(rest,left); out.push(P('easy',rr,'Breathe normally','Take a few relaxed, normal breaths through your nose. Let go of the effort.',{round:r,rounds:n})); left-=rr; }
+    r++;
+  }
+  return out;
+}
+function fmt(s){ s=Math.max(0,Math.ceil(s)); var m=Math.floor(s/60), r=s%60; return m+':'+(r<10?'0':'')+r; }
+</script>
+<script>
+/* ═══════════════ SOUND THEMES ═══════════════ */
+var THEMES = {
+  prism:   {root:196,   bell:'crystal', bed:{n:[1,1.5,2,2.5],type:'sine',cut:1300,vol:.045}, wind:.014, windFc:900,  sparkle:{every:9, vol:.03, oct:4}, layered:true, verb:5,   wet:.5},
+  dew:     {root:220,   bell:'glass',   bed:{n:[1,1.25,1.5,2],type:'sine',cut:2200,vol:.035}, wind:.006, windFc:2600, sparkle:{every:6, vol:.032,oct:4}, inS:'arp', outS:'arpDown', verb:3.5, wet:.45},
+  mist:    {root:146.83,bell:'chime',   bed:{n:[1,1.5,2.25,3],type:'sine',cut:850,vol:.04},   wind:.022, windFc:650,  sparkle:{every:12,vol:.022,oct:3}, inS:'air', outS:'air', paceS:'air', verb:6, wet:.6},
+  feather: {root:293.66,bell:'glass',   bed:{n:[1,1.5,2],type:'sine',cut:2600,vol:.02},       wind:.009, windFc:3200, sparkle:{every:10,vol:.016,oct:3}, paceS:'glass', inS:'air', outS:'air', verb:5, wet:.6},
+  cocoon:  {root:110,   bell:'bowl',    bed:{n:[1,1.5,2,2.5],type:'triangle',cut:480,vol:.05},wind:.01,  windFc:320,  sparkle:{every:14,vol:.02, oct:2}, paceS:'warm', verb:3, wet:.4},
+  tide:    {root:98,    bell:'bowl',    bed:{n:[1,1.5,2],type:'sine',cut:650,vol:.035},       wind:0,    windFc:500,  sparkle:{every:15,vol:.02, oct:3}, inS:'wave', outS:'wave', holdS:'drone', verb:5, wet:.5},
+  ground:  {root:130.81,bell:'chime',   bed:{n:[1,1.5,2,3],type:'sine',cut:1000,vol:.04},     wind:.014, windFc:800,  sparkle:{every:11,vol:.024,oct:3}, layered:true, verb:5, wet:.5},
+  nightsky:{root:87.31, bell:'crystal', bed:{n:[1,1.5,2,3],type:'sine',cut:560,vol:.05},      wind:.006, windFc:480,  sparkle:{every:7, vol:.02, oct:5}, inS:'swell', outS:'swell', verb:7, wet:.65},
+  ember:   {root:110,   bell:'bowl',    bed:{n:[1,1.5,2],type:'triangle',cut:560,vol:.045},   wind:.006, windFc:500,  sparkle:{every:13,vol:.02, oct:3}, holdS:'drone', relS:'bloom', verb:4, wet:.45},
+  descent: {root:164.81,bell:'chime',   bed:{n:[1,1.5,2],type:'sine',cut:950,vol:.038},       wind:.008, windFc:700,  sparkle:null, inS:'bloom', outS:'cascade', verb:6, wet:.55},
+  expanse: {root:174.61,bell:'crystal', bed:{n:[1,1.5,2,2.5],type:'sine',cut:1150,vol:.042},  wind:.01,  windFc:900,  sparkle:{every:12,vol:.022,oct:4}, inS:'widen', outS:'narrow', verb:6, wet:.55},
+  earth:   {root:98,    bell:'bowl',    bed:{n:[1,1.5,2],type:'triangle',cut:480,vol:.05},    wind:.004, windFc:400,  sparkle:{every:16,vol:.018,oct:3}, inS:'swell', outS:'swell', verb:4, wet:.45},
+  yield:   {root:123.47,bell:'bowl',    bed:{n:[1,1.5,2,2.5],type:'triangle',cut:520,vol:.045},wind:.006, windFc:450,  sparkle:{every:15,vol:.018,oct:3}, outS:'swell', holdS:'drone', relS:'bloom', verb:5, wet:.5},
+  lunar:   {root:207.65,bell:'crystal', bed:{n:[1,1.5,2,3],type:'sine',cut:1100,vol:.04},     wind:.008, windFc:1400, sparkle:{every:9, vol:.02, oct:4}, inS:'swell', outS:'swell', pan:-.45, verb:6, wet:.6},
+  roots:   {root:110,   bell:'wood',    bed:{n:[1,1.5,2],type:'triangle',cut:430,vol:.05},    wind:.004, windFc:380,  sparkle:{every:18,vol:.02, oct:2}, inS:'woodUp', outS:'woodDown', verb:3, wet:.35}
+};
+var PENTA=[1,9/8,5/4,3/2,5/3];
+
+/* ═══════════════ AUDIO ENGINE (Web Audio, all synthesised) ═══════════════ */
+var AU={ctx:null, master:null, bus:null, th:null, noise:null, bed:[], live:[], muted:false, vol:.7, layerG:{}, sparkleT:null};
+
+function auInit(){
+  if(AU.ctx){ if(AU.ctx.state==='suspended') AU.ctx.resume(); return true; }
+  try{
+    var C=window.AudioContext||window.webkitAudioContext; if(!C) return false;
+    var c=AU.ctx=new C(); AU.th=Object.assign({inS:'glide',outS:'glide',holdS:'shimmer',emptyS:'deep',relS:'chime2',easyS:'pad',paceS:'air'}, THEMES[DRILL.sound.theme]);
+    var comp=c.createDynamicsCompressor(); comp.threshold.value=-16; comp.ratio.value=3; comp.connect(c.destination);
+    AU.master=c.createGain(); AU.master.gain.value=volCurve(); AU.master.connect(comp);
+    AU.bus=c.createGain(); if(AU.th.pan && c.createStereoPanner){ var bpan=c.createStereoPanner(); bpan.pan.value=AU.th.pan; AU.bus.connect(bpan); bpan.connect(AU.master); } else AU.bus.connect(AU.master);
+    var verb=c.createConvolver(); verb.buffer=makeIR(AU.th.verb);
+    var wet=c.createGain(); wet.gain.value=AU.th.wet; AU.bus.connect(wet); wet.connect(verb); verb.connect(AU.master);
+    var len=c.sampleRate*2, nb=c.createBuffer(1,len,c.sampleRate), d=nb.getChannelData(0);
+    for(var i=0;i<len;i++) d[i]=Math.random()*2-1; AU.noise=nb;
+    return true;
+  }catch(e){ return false; }
+}
+function volCurve(){ return AU.muted?0:Math.pow(AU.vol,2)*1.7; }
+function setVol(v){ AU.vol=v; if(AU.master) AU.master.gain.setTargetAtTime(volCurve(), AU.ctx.currentTime, .08); }
+function makeIR(sec){
+  var c=AU.ctx, len=Math.floor(c.sampleRate*sec), b=c.createBuffer(2,len,c.sampleRate);
+  for(var ch=0;ch<2;ch++){ var d=b.getChannelData(ch), last=0;
+    for(var i=0;i<len;i++){ var n=Math.random()*2-1; last=last*.6+n*.4; d[i]=last*Math.pow(1-i/len,3); } }
+  return b;
+}
+function now(){ return AU.ctx.currentTime+.03; }
+function outNode(pan){
+  var c=AU.ctx;
+  if(pan!==undefined && c.createStereoPanner){ var p=c.createStereoPanner(); p.pan.value=pan; p.connect(AU.bus); return p; }
+  return AU.bus;
+}
+function track(g, srcs){ AU.live.push({g:g,s:srcs}); }
+function cutLive(){
+  if(!AU.ctx) return; var t=AU.ctx.currentTime;
+  AU.live.forEach(function(h){ try{ h.g.gain.cancelScheduledValues(t); h.g.gain.setValueAtTime(h.g.gain.value,t); h.g.gain.linearRampToValueAtTime(0,t+.25);
+    h.s.forEach(function(s){ try{s.stop(t+.3);}catch(e){} }); }catch(e){} });
+  AU.live=[];
+}
+
+var PARTIALS={
+  glass:  [[1,1],[2.01,.35],[3.02,.15],[5.04,.05]],
+  crystal:[[1,1],[2.32,.32],[4.25,.17],[6.63,.07]],
+  chime:  [[1,1],[2.76,.45],[5.40,.22],[8.93,.1]],
+  bowl:   [[1,1],[1.004,.75],[2.76,.42],[2.767,.28],[5.40,.15],[8.93,.06]],
+  wood:   [[1,1],[3.99,.3],[9.1,.06]]
+};
+function bell(f, t, vol, kind, decay, pan){
+  if(!AU.ctx) return; var c=AU.ctx, parts=PARTIALS[kind||'chime'], dst=outNode(pan);
+  var att=kind==='bowl'?.03:(kind==='wood'?.003:.006);
+  if(kind==='wood') decay=Math.min(decay,1.2);
+  parts.forEach(function(p,i){
+    var o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f*p[0];
+    var dec=decay/(1+i*.55);
+    g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol*p[1],t+att); g.gain.exponentialRampToValueAtTime(.0001,t+dec);
+    o.connect(g); g.connect(dst); o.start(t); o.stop(t+dec+.1);
+  });
+}
+function pad(freqs, t, d, vol, att, rel, opt){
+  if(!AU.ctx) return; opt=opt||{}; var c=AU.ctx, th=AU.th, srcs=[];
+  var g=c.createGain(), lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=opt.cut||th.bed.cut*1.6;
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+att); g.gain.setValueAtTime(vol,t+Math.max(att,d-rel*.3)); g.gain.linearRampToValueAtTime(.0001,t+d+rel);
+  freqs.forEach(function(f,i){
+    [-4,4].forEach(function(cents,j){
+      var o=c.createOscillator(); o.type=opt.type||'sine'; o.frequency.value=f*Math.pow(2,cents/1200);
+      var node=o;
+      if(opt.pan0!==undefined && c.createStereoPanner){ var p=c.createStereoPanner(); var dir=(j?1:-1);
+        p.pan.setValueAtTime(opt.pan0*dir,t); p.pan.linearRampToValueAtTime(opt.pan1*dir,t+d); o.connect(p); node=p; }
+      node.connect(lp); o.start(t); o.stop(t+d+rel+.2); srcs.push(o);
+    });
+  });
+  lp.connect(g); g.connect(AU.bus); track(g,srcs);
+}
+function glide(f0, f1, t, d, vol){
+  if(!AU.ctx) return; var c=AU.ctx, g=c.createGain(), lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1800;
+  var o=c.createOscillator(), o2=c.createOscillator(); o.type='sine'; o2.type='sine';
+  o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+d);
+  o2.frequency.setValueAtTime(f0*2,t); o2.frequency.exponentialRampToValueAtTime(f1*2,t+d);
+  var g2=c.createGain(); g2.gain.value=.25; o2.connect(g2); g2.connect(lp);
+  var vib=c.createOscillator(), vg=c.createGain(); vib.frequency.value=4.3; vg.gain.value=f0*.003; vib.connect(vg); vg.connect(o.frequency);
+  var a=Math.min(1.2,d*.35);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+a); g.gain.setValueAtTime(vol,t+d*.8); g.gain.linearRampToValueAtTime(.0001,t+d+.5);
+  o.connect(lp); lp.connect(g); g.connect(AU.bus);
+  [o,o2,vib].forEach(function(s){ s.start(t); s.stop(t+d+.6); }); track(g,[o,o2,vib]);
+}
+function air(t, d, vol, f0, f1, q){
+  if(!AU.ctx) return; var c=AU.ctx, s=c.createBufferSource(); s.buffer=AU.noise; s.loop=true;
+  var bp=c.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=q||1.1;
+  bp.frequency.setValueAtTime(f0,t); bp.frequency.exponentialRampToValueAtTime(f1,t+d);
+  var g=c.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+d*.45); g.gain.linearRampToValueAtTime(.0001,t+d);
+  s.connect(bp); bp.connect(g); g.connect(AU.bus); s.start(t, Math.random()*1.5); s.stop(t+d+.1); track(g,[s]);
+}
+function sea(t, d, dir){
+  if(!AU.ctx) return; var c=AU.ctx, s=c.createBufferSource(); s.buffer=AU.noise; s.loop=true;
+  var lp=c.createBiquadFilter(); lp.type='lowpass'; lp.Q.value=.5;
+  var g=c.createGain();
+  if(dir==='in'){ lp.frequency.setValueAtTime(300,t); lp.frequency.exponentialRampToValueAtTime(1300,t+d);
+    g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(.075,t+d); g.gain.linearRampToValueAtTime(.05,t+d+.4); g.gain.linearRampToValueAtTime(.0001,t+d+1.2); }
+  else { lp.frequency.setValueAtTime(1300,t); lp.frequency.exponentialRampToValueAtTime(260,t+d);
+    g.gain.setValueAtTime(.06,t); g.gain.linearRampToValueAtTime(.0001,t+d); }
+  s.connect(lp); lp.connect(g); g.connect(AU.bus); s.start(t,Math.random()); s.stop(t+d+1.3); track(g,[s]);
+}
+function shimmer(freqs, t, d, vol, cut){
+  if(!AU.ctx) return; var c=AU.ctx, srcs=[], g=c.createGain(), lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=cut||5000;
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+Math.min(1.5,d*.3)); g.gain.setValueAtTime(vol,t+Math.max(.1,d-.6)); g.gain.linearRampToValueAtTime(.0001,t+d+.4);
+  freqs.forEach(function(f,i){
+    var o=c.createOscillator(), tg=c.createGain(), l=c.createOscillator(), lg=c.createGain();
+    o.type='sine'; o.frequency.value=f; tg.gain.value=.7; l.frequency.value=4.5+i*1.3; lg.gain.value=.3;
+    l.connect(lg); lg.connect(tg.gain); o.connect(tg); tg.connect(lp);
+    o.start(t); l.start(t); o.stop(t+d+.5); l.stop(t+d+.5); srcs.push(o,l);
+  });
+  lp.connect(g); g.connect(AU.bus); track(g,srcs);
+}
+function thump(f, t, vol){
+  if(!AU.ctx) return; var c=AU.ctx, o=c.createOscillator(), g=c.createGain(); o.type='sine';
+  o.frequency.setValueAtTime(f*1.4,t); o.frequency.exponentialRampToValueAtTime(f,t+.12);
+  g.gain.setValueAtTime(.0001,t); g.gain.linearRampToValueAtTime(vol,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+.9);
+  o.connect(g); g.connect(AU.bus); o.start(t); o.stop(t+1);
+}
+function scatter(n, t, span, vol, oct){
+  var R=AU.th.root*Math.pow(2,oct-1);
+  for(var i=0;i<n;i++){ var f=R*PENTA[Math.floor(Math.random()*PENTA.length)]*(Math.random()<.3?2:1);
+    bell(f, t+Math.random()*span, vol*(.6+Math.random()*.4), AU.th.bell==='wood'?'chime':AU.th.bell, 3.5, Math.random()*1.6-.8); }
+}
+
+/* Continuous ambient bed */
+function bedStart(){
+  var c=AU.ctx, th=AU.th, R=th.root, t=c.currentTime;
+  var mg=c.createGain(); mg.gain.setValueAtTime(.0001,t); mg.gain.linearRampToValueAtTime(th.layered?th.bed.vol*.55:th.bed.vol,t+4);
+  var lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=th.bed.cut; lp.Q.value=.4;
+  var lfo=c.createOscillator(), lg=c.createGain(); lfo.frequency.value=.045; lg.gain.value=th.bed.cut*.35; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+  AU.bed.push(lfo);
+  th.bed.n.forEach(function(m){ [-5,5].forEach(function(cents){
+    var o=c.createOscillator(); o.type=th.bed.type; o.frequency.value=R*m*Math.pow(2,cents/1200); o.connect(lp); o.start(); AU.bed.push(o); }); });
+  lp.connect(mg); mg.connect(AU.bus); AU.bedGain=mg;
+  // wind / air layer
+  var ws=c.createBufferSource(); ws.buffer=AU.noise; ws.loop=true;
+  var bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=th.windFc; bp.Q.value=.8;
+  var wl=c.createOscillator(), wlg=c.createGain(); wl.frequency.value=.07; wlg.gain.value=th.windFc*.45; wl.connect(wlg); wlg.connect(bp.frequency); wl.start();
+  var wg=c.createGain(); wg.gain.setValueAtTime(.0001,t); wg.gain.linearRampToValueAtTime(th.layered?.0001:th.wind+.0001,t+5);
+  ws.connect(bp); bp.connect(wg); wg.connect(AU.bus); ws.start(); AU.bed.push(ws,wl); AU.layerG.light=wg;
+  // low drone layer (used by layered themes)
+  var dro=c.createOscillator(), dg=c.createGain(); dro.type='sine'; dro.frequency.value=R/2; dg.gain.value=.0001;
+  dro.connect(dg); dg.connect(AU.bus); dro.start(); AU.bed.push(dro); AU.layerG.low=dg; AU.layerG.main=mg;
+  // occasional distant chimes
+  if(th.sparkle){ AU.sparkleT=setInterval(function(){
+    if(!AU.ctx||AU.ctx.state!=='running'||S.paused) return;
+    if(Math.random()<1/th.sparkle.every) scatter(1+Math.floor(Math.random()*2), now(), 1.6, th.sparkle.vol, th.sparkle.oct);
+  },1000); }
+}
+function setLayers(chips){
+  if(!AU.ctx||!AU.th.layered) return; var t=AU.ctx.currentTime, th=AU.th, map=DRILL.layerMap||{Light:'light',Low:'low',Slow:'slow'}, on=function(n){ var key={Light:'light',Low:'low',Slow:'slow'}[n]; return chips.some(function(c){return map[c]===key;}); };
+  AU.layerG.light.gain.setTargetAtTime(on('Light')?th.wind:.0001,t,1.2);
+  AU.layerG.low.gain.setTargetAtTime(on('Low')?.035:.0001,t,1.5);
+  AU.layerG.main.gain.setTargetAtTime(on('Slow')?th.bed.vol:th.bed.vol*.55,t,1.5);
+}
+function bedStop(){
+  clearInterval(AU.sparkleT);
+  AU.bed.forEach(function(n){ try{n.stop();}catch(e){} }); AU.bed=[];
+  cutLive();
+}
+function auClose(){ bedStop(); if(AU.ctx){ var c=AU.ctx; AU.ctx=null; setTimeout(function(){ try{c.close();}catch(e){} },400); } }
+
+/* Phase cues — each sound follows the movement it accompanies */
+function cue(type, d, ph){
+  if(!AU.ctx) return; var th=AU.th, R=th.root, t=now(), B=th.bell;
+  switch(type){
+    case 'prep': bell(R*2,t,.05,B==='wood'?'bowl':B,5); break;
+    case 'in':
+      switch(th.inS){
+        case 'arp': for(var k=0;k<4;k++) bell(R*2*PENTA[k+1>4?4:k+1]*(k>2?1:1),t+k*Math.min(.45,d/5),.035,B,2.6,-.4+k*.25); break;
+        case 'air': air(t,d,.045,380,1250); bell(R*2,t,.02,B,3); break;
+        case 'swell': pad([R*2,R*3],t,d,.028,d*.85,1.6); bell(R*4,t,.018,B,4); break;
+        case 'wave': sea(t,d,'in'); glide(R*2,R*3,t,d,.022); break;
+        case 'widen': pad([R*2,R*3],t,d,.03,d*.8,1.2,{pan0:0,pan1:.95}); air(t,d,.02,500,1400); break;
+        case 'bloom': pad([R*2,R*2.5,R*3],t,d,.03,d*.7,1.4); air(t,d,.02,400,1200); break;
+        case 'woodUp': bell(R*2,t,.06,'wood',1); bell(R*2.5,t+d*.3,.05,'wood',1); bell(R*3,t+d*.6,.045,'wood',1); break;
+        default: bell(R*2,t,.035,B,3); glide(R,R*1.5,t,d,.045);
+      } break;
+    case 'out':
+      switch(th.outS){
+        case 'arpDown': for(var k2=0;k2<3;k2++) bell(R*2*[PENTA[3],PENTA[2],1][k2],t+k2*Math.min(.7,d/4),.03,B,3,.4-k2*.3); break;
+        case 'air': air(t,d,.04,1200,320); break;
+        case 'swell': pad([R,R*1.5],t,d,.03,.8,d*.7); break;
+        case 'wave': sea(t,d,'out'); glide(R*3,R*2,t,d,.018); break;
+        case 'narrow': pad([R*1.5,R*2],t,d,.028,.6,1.5,{pan0:.95,pan1:0}); air(t,d,.018,1200,350); break;
+        case 'cascade': var n=Math.max(5,Math.round(d*1.4)), sc=[4,10/3,3,8/3,5/2,2,5/3,3/2,4/3,5/4,1];
+          for(var j=0;j<n;j++) bell(R*sc[Math.min(sc.length-1,Math.round(j*(sc.length-1)/(n-1)))],t+j*(d*.92/n),.032,B,3.2,.6-j*(1.2/n)); break;
+        case 'woodDown': bell(R*3,t,.05,'wood',1); bell(R*2.5,t+d*.3,.05,'wood',1); bell(R*2,t+d*.6,.055,'wood',1); break;
+        default: glide(R*1.5,R,t,d,.045);
+      } break;
+    case 'hold':
+      if(th.holdS==='drone'){ bell(R/2*2,t,.07,'bowl',8); shimmer([R,R*1.5],t,d,.02,900); }
+      else { bell(R*4,t,.045,'crystal',5); shimmer([R*4,R*6],t,d,.011); }
+      if(AU.layerG.main) AU.layerG.main.gain.setTargetAtTime((th.layered?th.bed.vol*.55:th.bed.vol)*.5,AU.ctx.currentTime,.6);
+      break;
+    case 'empty': bell(R/2,t,.09,'bowl',6); break;
+    case 'release':
+      if(AU.layerG.main) AU.layerG.main.gain.setTargetAtTime(th.layered?th.bed.vol*.55:th.bed.vol,AU.ctx.currentTime,1);
+      if(th.relS==='bloom'){ pad([R*2,R*2.5,R*3],t,2.5,.03,.25,2.5); bell(R*4,t,.03,'crystal',4); }
+      else { bell(R*3,t,.045,B==='wood'?'glass':B,3); bell(R*2,t+.22,.045,B==='wood'?'glass':B,4); }
+      break;
+    case 'easy': pad([R,R*1.25,R*1.5],t,Math.min(d,12),.02,2,3); break;
+    case 'light': bell(R*2,t,.03,B,4); break;
+    case 'paceIn':
+      if(th.paceS==='air') air(t,d,.028,420,950);
+      else if(th.paceS==='glass') bell(R*6,t,.012,'glass',1.4);
+      else if(th.paceS==='warm') pad([R*2],t,d,.014,d*.8,1); break;
+    case 'paceOut':
+      if(th.paceS==='air') air(t,d,.022,900,300);
+      else if(th.paceS==='glass') bell(R*4.5,t,.009,'glass',1.6); break;
+    case 'pumpOut': thump(R*.75,t,.09); break;
+    case 'pumpIn':  thump(R*1.125,t,.06); break;
+    case 'tick': bell(R*8,t,.012,'glass',.6); break;
+    case 'layer': [1,1.25,1.5].forEach(function(m,i){ bell(R*4*m,t+i*.18,.03,'crystal',3); }); break;
+    case 'end': for(var e=0;e<7;e++) bell(R*2*PENTA[e%5]*(e>4?2:1),t+e*.28,.035,B==='wood'?'chime':B,4,-.6+e*.2); bell(R/2,t+2.2,.08,'bowl',8); break;
+  }
+}
+
+/* ═══════════════ SETUP SCREEN ═══════════════ */
+var SEL={};
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function buildSetup(){
+  document.documentElement.style.setProperty('--accent', DRILL.accent);
+  var D=DRILL, h='<a class="back" href="index.html">&larr; All drills</a><div class="banner" id="stop-banner" hidden></div>';
+  try{ var qp=new URLSearchParams(location.search); D.options.forEach(function(o){ var v=qp.get(o.key); if(v==null) return;
+    o.choices.forEach(function(c,i){ if(String(c.v)===v || (Array.isArray(c.v)&&c.v.join(',')===v) || JSON.stringify(c.v)===v) o.def=i; }); }); }catch(e){}
+  h+='<div class="eyebrow"><b>'+esc(D.code)+'</b> · '+esc(D.category)+'</div>';
+  h+='<h1>'+esc(D.title)+'</h1><div class="sub">'+esc(D.subtitle)+'</div>';
+  h+='<p class="lead">'+D.purpose+'</p>';
+  h+='<div class="panel"><h2>How to do it</h2><div class="pos"><b>Position · </b>'+D.position+'</div><ol class="steps">';
+  D.steps.forEach(function(s){ h+='<li><span>'+s+'</span></li>'; });
+  h+='</ol><div class="feel"><b style="color:var(--breath);font-weight:500">What you should feel · </b>'+D.feel+'</div></div>';
+  h+='<div class="panel"><h2>Stop and breathe normally if</h2><ul class="stop">';
+  D.stopIf.forEach(function(s){ h+='<li>'+s+'</li>'; });
+  h+='</ul><p class="safety">'+(D.holdSafety?'Breath holds: never practise in or near water, while driving, or anywhere that feeling faint would be unsafe. ':'')+
+     (D.extraSafety?D.extraSafety+' ':'')+'If you are pregnant or have a heart condition, high blood pressure, epilepsy, a lung condition or another serious medical condition, check with your doctor before starting. This drill is for general wellbeing and is not medical treatment.</p></div>';
+  D.options.forEach(function(o){
+    SEL[o.key]=o.choices[o.def||0].v;
+    h+='<div style="display:flex;flex-direction:column;gap:.5rem"><div class="optlabel">'+esc(o.label)+'</div><div class="optgrid" data-key="'+o.key+'" style="grid-template-columns:repeat('+o.choices.length+',minmax(0,1fr))">';
+    o.choices.forEach(function(c,i){
+      h+='<button type="button" class="opt'+(i===(o.def||0)?' sel':'')+'" id="opt-'+o.key+'-'+i+'" data-i="'+i+'"><div class="big">'+esc(c.big)+'</div>'+
+        (c.small?'<div class="small">'+esc(c.small)+'</div>':'')+(c.note?'<div class="note">'+esc(c.note)+'</div>':'')+'</button>';
+    });
+    h+='</div></div>';
+  });
+  h+='<div class="panel"><div class="sound-head"><h2>Sound</h2><span class="sound-name">'+esc(D.sound.name)+'</span></div>'+
+     '<div class="sound-desc">'+D.sound.desc+'</div><div class="legend">';
+  D.sound.key.forEach(function(k){ h+='<div><span class="k">'+esc(k[0])+'</span><span>'+esc(k[1])+'</span></div>'; });
+  h+='</div><div class="vol"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" value="70">'+
+     '<button type="button" class="ghost" id="b-preview">Preview sound</button></div>'+
+     '<div class="safety">Headphones or a speaker work best. You can close your eyes and follow the sounds.</div></div>';
+  if(D.checks||D.measure){ h+='<div class="panel"><h2>Before you start · quick check (optional)</h2><p class="safety" style="margin-top:-.3rem">You will rate the same things again at the end, so you can see what changed.</p>'+checksHTML('b')+'</div>'; }
+  h+='<button type="button" class="begin" id="b-begin">Begin</button>';
+  h+='<p class="why">'+D.why+'</p>';
+  document.getElementById('setup').innerHTML=h;
+  document.querySelectorAll('.optgrid').forEach(function(g){
+    g.addEventListener('click',function(ev){ var b=ev.target.closest('.opt'); if(!b) return;
+      var key=g.dataset.key, o=D.options.filter(function(x){return x.key===key;})[0];
+      g.querySelectorAll('.opt').forEach(function(x){x.classList.remove('sel');}); b.classList.add('sel'); SEL[key]=o.choices[+b.dataset.i].v; });
+  });
+  document.getElementById('vol').addEventListener('input',function(e){ setVol(e.target.value/100); });
+  document.getElementById('b-preview').addEventListener('click',preview);
+  document.getElementById('b-begin').addEventListener('click',startSession);
+  wireChecks('b');
+  document.title=D.title+' · The Breath Connection';
+}
+var previewing=null;
+function preview(){
+  AU.vol=document.getElementById('vol').value/100;
+  if(S.running) return;
+  if(!auInit()) return;
+  clearTimeout(previewing); bedStop(); bedStart();
+  if(AU.th.layered) setLayers(['Light','Low','Slow']);
+  cue('in',3.5); setTimeout(function(){ cue('out',4.5); },3600);
+  setTimeout(function(){ cue('hold',3); },8300); setTimeout(function(){ cue('release'); },11400);
+  previewing=setTimeout(function(){ if(!S.running) auClose(); },15000);
+}
+
+/* ═══════════════ SESSION ENGINE ═══════════════ */
+var S={running:false};
+var $=function(id){return document.getElementById(id);};
+function show(id){ document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');}); $(id).classList.add('active'); window.scrollTo(0,0); }
+var wake=null;
+function wakeOn(){ try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(w){wake=w;}).catch(function(){}); }catch(e){} }
+function wakeOff(){ try{ if(wake) wake.release(); }catch(e){} wake=null; }
+
+function startSession(){
+  clearTimeout(previewing); if(AU.ctx) auClose();
+  var phases=DRILL.build(SEL).filter(function(p){return p.d>0;});
+  var total=phases.reduce(function(a,p){return a+p.d;},0);
+  S={running:true, phases:phases, total:total, i:-1, t0:performance.now(), pauseAcc:0, paused:false, pausedAt:0,
+     phaseStart:0, skipped:0, holds:[], breaths:0, sub:-1, tickMark:99, rCur:40, rFrom:40, parts:mkParts()};
+  AU.vol=$('vol')?$('vol').value/100:.7;
+  auInit(); AU.muted=false; setVol(AU.vol); $('b-mute').textContent='Mute';
+  try{ bedStart(); }catch(e){}
+  $('s-badge').textContent=DRILL.code+' · '+DRILL.title;
+  $('s-title').textContent=DRILL.sessTitle?DRILL.sessTitle(SEL):'';
+  var ch=$('s-chips'); ch.innerHTML=(DRILL.chips||[]).map(function(c){return '<span class="chip" data-c="'+c+'">'+c+'</span>';}).join('');
+  $('b-pause').textContent='Pause';
+  show('screen-sess'); sizeCanvas(); wakeOn();
+  nextPhase(0);
+  S.timer=setInterval(tick,50);
+  S.raf=requestAnimationFrame(draw);
+}
+function eff(){ var n=S.paused?S.pausedAt:performance.now(); return (n-S.t0-S.pauseAcc)/1000; }
+function cur(){ return S.phases[S.i]; }
+function isHold(p){ return p && (p.t==='hold'||p.t==='pump'); }
+
+function nextPhase(at){
+  var prev=cur();
+  if(prev && isHold(prev) && !prev._released){ S.holds.push(prev.d); if(prev.bolt) S.bolt=prev.d; }
+  S.i++;
+  if(S.i>=S.phases.length){ complete(); return; }
+  var p=cur(); S.phaseStart=at; S.sub=-1; S.tickMark=99; S.rFrom=S.rCur;
+  if(p.t==='in') S.breaths++;
+  if(isHold(prev) && !isHold(p) && p.t!=='empty') cue('release');
+  if(prev && prev.t==='empty') cue('release');
+  if(p.chips){ var changed=!prev||!prev.chips||prev.chips.join()!==p.chips.join();
+    document.querySelectorAll('#s-chips .chip').forEach(function(c){ c.classList.toggle('on',p.chips.indexOf(c.dataset.c)>=0); });
+    if(changed && prev){ cue('layer'); } setLayers(p.chips); }
+  if(p.t==='pump') cue('hold',p.d); else cue(p.t, p.d, p);
+  $('s-label').textContent=p.label;
+  $('s-hint').textContent=p.hint;
+  var nx=S.phases[S.i+1]; $('s-next').textContent=nx?('Next · '+nx.label):'Next · Finish';
+  $('s-round').textContent=p.rounds?('Round '+p.round+' of '+p.rounds):'';
+  $('b-release').hidden=!(isHold(p)&&p.release); $('b-release').textContent=p.releaseLabel||'Breathe now';
+}
+function tick(){
+  if(!S.running||S.paused) return;
+  var e=eff(), p=cur(); if(!p) return; var pe=e-S.phaseStart;
+  if(pe>=p.d){ nextPhase(S.phaseStart+p.d); return; }
+  var rem=p.d-pe;
+  // last-3-seconds ticks on holds
+  if((isHold(p)||p.t==='empty') && !p.countUp){ var m=Math.ceil(rem); if(m<=3 && m<S.tickMark && p.d>4){ S.tickMark=m; cue('tick'); } }
+  // paced sub-cues inside light / easy blocks
+  if((p.t==='light'||p.t==='easy') && p.pace){
+    var cyc=p.pace[0]+p.pace[1], pos=pe%cyc, idx=Math.floor(pe/cyc)*2+(pos<p.pace[0]?0:1);
+    if(idx!==S.sub){ S.sub=idx; var inn=(idx%2===0);
+      if(p.t==='light'){ cue(inn?'paceIn':'paceOut', inn?p.pace[0]:p.pace[1]); if(inn) S.breaths++;
+        $('s-label').textContent=inn?(p.inLabel||'Soft breath in'):(p.outLabel||'Slow breath out'); } }
+  }
+  if(p.t==='pump'){ var per=p.period||1.5, k=Math.floor(pe/per);
+    if(k!==S.sub){ S.sub=k; var out=(k%2===0); cue(out?'pumpOut':'pumpIn'); $('s-label').textContent=out?'Belly out':'Belly in'; } }
+  if(p.rotate){ var ri=Math.floor(pe/p.rotate.every)%p.rotate.hints.length; if($('s-hint').textContent!==p.rotate.hints[ri]) $('s-hint').textContent=p.rotate.hints[ri]; }
+  // texts
+  var big = p.countUp ? Math.floor(pe)+'s' : (p.d>20 && (p.t==='light'||p.t==='easy'||p.t==='prep'||p.long)) ? fmt(rem) : Math.max(1,Math.ceil(rem));
+  $('s-count').textContent=big;
+  var tot=S.total-S.skipped; $('s-fill').style.width=Math.min(100,e/tot*100)+'%';
+  $('s-left').textContent=fmt(tot-e)+' remaining';
+}
+function releaseNow(){
+  var p=cur(); if(!isHold(p)) return; var e=eff(), held=e-S.phaseStart;
+  p._released=true; S.holds.push(held); if(p.bolt) S.bolt=held; S.skipped+=p.d-held; cutLive(); nextPhase(e);
+}
+function togglePause(){
+  if(!S.running) return;
+  S.paused=!S.paused;
+  if(S.paused){ S.pausedAt=performance.now(); $('b-pause').textContent='Resume'; S.hintBak=$('s-hint').textContent; $('s-hint').textContent='Paused. Breathe normally and resume when ready.'; if(AU.ctx) AU.ctx.suspend(); }
+  else { S.pauseAcc+=performance.now()-S.pausedAt; $('b-pause').textContent='Pause'; $('s-hint').textContent=S.hintBak||''; if(AU.ctx) AU.ctx.resume(); }
+}
+function stopAll(){ S.running=false; clearInterval(S.timer); cancelAnimationFrame(S.raf); wakeOff(); }
+function endEarly(){ stopAll(); auClose(); show('screen-setup'); }
+function askStop(){ if(!S.running) return; if(!S.paused) togglePause(); $('stopsheet').hidden=false; }
+function stopFor(r){
+  $('stopsheet').hidden=true;
+  if(r==='keep'){ togglePause(); return; }
+  var e=eff(); if(EMBED) postResult(false,{stop_reason:r, duration_s:Math.round(e)});
+  endEarly();
+  var b=$('stop-banner');
+  if(r!=='just_stopping' && b){ b.hidden=false; b.innerHTML='<b>You stopped because of '+({dizzy_tingling:'dizziness or tingling',pain:'pain',distress:'feeling distressed'})[r]+'.</b> Sit or lie down and breathe normally through your nose until it passes. If it does not settle, or you have chest pain, get medical help. In an emergency call 911.'+(EMBED?' Your coach has been sent a note.':''); window.scrollTo(0,0); }
+}
+/* ── before / after checks ── */
+var CHK={b:{},a:{}};
+function checksHTML(w){
+  var h='';
+  (DRILL.checks||[]).forEach(function(c){
+    h+='<div class="chk"><div class="chk-l">'+esc(c.label)+'</div><div class="rates" data-w="'+w+'" data-k="'+c.key+'">';
+    for(var i=1;i<=5;i++) h+='<button type="button" class="rate'+(CHK[w][c.key]===i?' sel':'')+'" id="r-'+w+'-'+c.key+'-'+i+'" data-v="'+i+'">'+i+'</button>';
+    h+='</div><div class="ends"><span>1 · '+esc(c.lo)+'</span><span>5 · '+esc(c.hi)+'</span></div></div>';
+  });
+  if(DRILL.measure){ var m=DRILL.measure; h+='<div class="chk"><label class="chk-l" for="m-'+w+'">'+esc(m.label)+'</label><div style="display:flex;gap:.5rem;align-items:center"><input class="numin" type="number" inputmode="decimal" step="0.5" id="m-'+w+'" value="'+(CHK[w].measure!=null?CHK[w].measure:'')+'"><span class="safety">'+esc(m.unit)+'</span></div>'+(m.hint?'<div class="safety">'+esc(m.hint)+'</div>':'')+'</div>'; }
+  return h;
+}
+function wireChecks(w){
+  document.querySelectorAll('.rates[data-w="'+w+'"]').forEach(function(g){
+    g.addEventListener('click',function(ev){ var b=ev.target.closest('.rate'); if(!b) return;
+      g.querySelectorAll('.rate').forEach(function(x){x.classList.remove('sel');}); b.classList.add('sel');
+      CHK[w][g.dataset.k]=+b.dataset.v; if(w==='a') showDiff(); }); });
+  var mi=document.getElementById('m-'+w); if(mi) mi.addEventListener('input',function(){ CHK[w].measure=mi.value===''?null:+mi.value; if(w==='a') showDiff(); });
+}
+function showDiff(){
+  var el=$('d-diff'); if(!el) return; var out=[];
+  (DRILL.checks||[]).forEach(function(c){ var b=CHK.b[c.key], a=CHK.a[c.key]; if(b&&a) out.push(c.short+': '+b+' → '+a); });
+  if(DRILL.measure && CHK.b.measure!=null && CHK.a.measure!=null) out.push(DRILL.measure.short+': '+CHK.b.measure+' → '+CHK.a.measure+' '+DRILL.measure.unit);
+  el.textContent=out.length?('Your change · '+out.join(' · ')):'';
+}
+/* ── send results to The Breath Connection app when running inside it ── */
+var EMBED=false; try{ var _q=new URLSearchParams(location.search); EMBED = (_q.has('stepIdx')||_q.has('assignmentId')||_q.has('calSessionId')); }catch(e){ EMBED=false; }
+function postResult(done, extra){
+  var p={drill_id:DRILL.code, completed:done, duration_s:Math.round(S.endE||eff()), breaths:S.breaths||0,
+    holds:(S.holds||[]).length, longest_hold_s:(S.holds&&S.holds.length)?Math.round(Math.max.apply(null,S.holds)):null,
+    rounds:(S.phases&&S.phases.length&&S.phases[S.phases.length-1].rounds)||null, settings:SEL, before:CHK.b, after:CHK.a};
+  if(S.bolt!=null) p.bolt_score=Math.round(S.bolt);
+  if(extra) for(var k in extra) p[k]=extra[k];
+  try{ window.parent.postMessage({tbc:true, payload:p}, '*'); }catch(e){}
+}
+function saveFinish(){ postResult(true); $('b-save').hidden=true; $('d-saved').hidden=false; $('d-saved').textContent='Saved to your Breath Connection record.'; }
+
+function complete(){
+  var e=eff(); stopAll(); cue('end'); setTimeout(auClose,6500);
+  $('d-eyebrow').innerHTML='<b style="color:var(--accent)">'+esc(DRILL.code)+'</b> · '+esc(DRILL.title);
+  var st=[], keys=DRILL.stats||['mins','breaths'];
+  keys.forEach(function(k){
+    if(k==='mins') st.push([(e/60).toFixed(e<600?1:0),'Minutes']);
+    if(k==='breaths') st.push([S.breaths,'Breaths']);
+    if(k==='holds') st.push([S.holds.length,'Holds']);
+    if(k==='longest') st.push([S.holds.length?Math.round(Math.max.apply(null,S.holds))+'s':'–','Longest hold']);
+    if(k==='bolt') st.push([S.bolt!=null?Math.round(S.bolt)+'s':'–','BOLT score']);
+    if(k==='rounds'){ var last=S.phases[S.phases.length-1]; st.push([last.rounds||'–','Rounds']); }
+  });
+  $('d-stats').innerHTML=st.map(function(s){return '<div class="stat"><div class="v">'+s[0]+'</div><div class="l">'+s[1]+'</div></div>';}).join('');
+  $('d-note').textContent=DRILL.doneNote;
+  if(DRILL.checks||DRILL.measure){ $('d-checks').hidden=false; $('d-checks').innerHTML='<h2>After · same check</h2>'+checksHTML('a')+'<div class="safety" id="d-diff"></div>'; wireChecks('a'); showDiff(); }
+  $('b-save').hidden=!EMBED; $('d-saved').hidden=true; S.endE=e;
+  if(!EMBED && !(DRILL.checks||DRILL.measure)) {}
+  show('screen-done');
+}
+
+/* ═══════════════ VISUAL ═══════════════ */
+var cv=$('cv'), cx2=cv.getContext('2d'), DPR=1, W=280;
+var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sizeCanvas(){ DPR=Math.min(2,window.devicePixelRatio||1); var r=cv.getBoundingClientRect(); W=r.width||280; cv.width=W*DPR; cv.height=W*DPR; }
+window.addEventListener('resize',function(){ if(S.running) sizeCanvas(); });
+function mkParts(){ var a=[]; for(var i=0;i<46;i++) a.push({a:Math.random()*6.283, d:.25+Math.random()*.75, s:.6+Math.random()*1.6, w:(Math.random()-.5)*.002}); return a; }
+function ease(t){ return t<.5?2*t*t:-1+(4-2*t)*t; }
+function rgb(hex){ hex=hex.replace('#',''); return parseInt(hex.substr(0,2),16)+','+parseInt(hex.substr(2,2),16)+','+parseInt(hex.substr(4,2),16); }
+function draw(){
+  if(!S.running) return; S.raf=requestAnimationFrame(draw);
+  var p=cur(); if(!p) return;
+  var e=eff(), pe=Math.max(0,e-S.phaseStart), t=Math.min(1,pe/p.d);
+  var u=W/280, rMin=30*u, rMax=104*u, target=S.rCur, flow=0;
+  switch(p.t){
+    case 'in':  target=S.rFrom+(rMax-S.rFrom)*ease(t); S.rCur=target; flow=-1; break;
+    case 'out': target=S.rFrom+(rMin-S.rFrom)*ease(t); S.rCur=target; flow=1; break;
+    case 'hold': case 'empty': target=S.rFrom; break;
+    case 'pump': target=S.rFrom+7*u*Math.sin(Math.PI*pe/(p.period||1.5)); S.rCur=target; break;
+    case 'prep': target=(48+8*Math.sin(pe*1.1))*u; break;
+    case 'light': case 'easy':
+      var lo=(p.t==='light'?44:48)*u, hi=(p.t==='light'?62:78)*u;
+      if(p.pace){ var cyc=p.pace[0]+p.pace[1], pos=pe%cyc;
+        target= pos<p.pace[0] ? lo+(hi-lo)*ease(pos/p.pace[0]) : hi-(hi-lo)*ease((pos-p.pace[0])/p.pace[1]);
+        flow= pos<p.pace[0]?-.5:.5; }
+      else { var c2=p.t==='easy'?7:9, ps=pe%c2; target=lo+(hi-lo)*(.5-.5*Math.cos(ps/c2*6.283)); flow=.15; }
+      break;
+  }
+  if(p.t!=='in'&&p.t!=='out'&&p.t!=='pump'){ S.rCur+=(target-S.rCur)*.08; }
+  var r=S.rCur, C=W/2, col=rgb(DRILL.accent), g=cx2;
+  g.setTransform(DPR,0,0,DPR,0,0); g.clearRect(0,0,W,W);
+  var wide=DRILL.visual==='wide' ? 1+.55*Math.max(0,(r-rMin)/(rMax-rMin)) : 1;
+  // drifting motes: drawn inward on the in-breath, outward on the out-breath, still on holds
+  var spd=RM?0:(isHold(p)||p.t==='empty'?0:.0018*flow);
+  S.parts.forEach(function(q){ q.d+=spd*q.s; q.a+=q.w*(RM?0:1); if(q.d>1){q.d=.25;} if(q.d<.25){q.d=1;}
+    var rr=r*.9+q.d*(W*.47-r*.9), x=C+Math.cos(q.a)*rr*wide, y=C+Math.sin(q.a)*rr;
+    g.beginPath(); g.arc(x,y,q.s*u*.9,0,6.283); g.fillStyle='rgba('+col+','+(.05+.22*(1-q.d))+')'; g.fill(); });
+  g.save(); g.translate(C,C); g.scale(wide,1);
+  for(var i=3;i>=1;i--){ g.beginPath(); g.arc(0,0,r+i*12*u,0,6.283); g.strokeStyle='rgba('+col+','+(.03*i)+')'; g.lineWidth=1/wide; g.stroke(); }
+  var gr=g.createRadialGradient(-r*.25,-r*.25,r*.1,0,0,r);
+  gr.addColorStop(0,'rgba('+col+',.55)'); gr.addColorStop(.65,'rgba('+col+',.18)'); gr.addColorStop(1,'rgba(10,31,28,.85)');
+  g.beginPath(); g.arc(0,0,r,0,6.283); g.fillStyle=gr; g.fill(); g.strokeStyle='rgba('+col+',.45)'; g.lineWidth=1.5/wide; g.stroke();
+  g.restore();
+  if(isHold(p)||p.t==='empty'){
+    var rr2=Math.max(r+16*u, 70*u);
+    g.beginPath(); g.arc(C,C,rr2,0,6.283); g.strokeStyle='rgba('+col+',.12)'; g.lineWidth=3*u; g.stroke();
+    g.beginPath(); g.arc(C,C,rr2,-Math.PI/2,-Math.PI/2+t*6.283); g.strokeStyle='rgba('+col+',.85)'; g.lineCap='round'; g.stroke();
+  }
+}
+
+/* ═══════════════ WIRING ═══════════════ */
+$('b-pause').addEventListener('click',togglePause);
+$('b-end').addEventListener('click',askStop);
+$('homebtn').addEventListener('click',function(){ try{ if(S.running) stopAll(); auClose(); }catch(e){} });
+$('stopsheet').addEventListener('click',function(ev){ var b=ev.target.closest('[data-r]'); if(b) stopFor(b.dataset.r); });
+$('b-save').addEventListener('click',saveFinish);
+$('b-release').addEventListener('click',releaseNow);
+$('b-mute').addEventListener('click',function(){ AU.muted=!AU.muted; setVol(AU.vol); this.textContent=AU.muted?'Unmute':'Mute'; });
+$('b-again').addEventListener('click',function(){ startSession(); });
+$('b-settings').addEventListener('click',function(){ show('screen-setup'); });
+document.addEventListener('keydown',function(e){ if(!S.running) return;
+  if(e.code==='Space'){ e.preventDefault(); if(isHold(cur())&&cur().release) releaseNow(); else togglePause(); }
+  if(e.code==='Escape') togglePause(); });
+buildSetup();
+if(EMBED){ document.querySelectorAll('a[href="index.html"]').forEach(function(a){ a.hidden=true; a.style.display='none'; }); }
+
+</script>
+</body>
+</html>
