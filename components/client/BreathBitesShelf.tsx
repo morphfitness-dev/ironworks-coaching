@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { drillById } from "@/lib/data/breathDrills";
 import { BREATH_BITE_GUIDE_PATH, BREATH_BITE_IDS } from "@/lib/data/breathBites";
+import { logBreathBite } from "@/app/client/actions";
 
 export default function BreathBitesShelf() {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -42,15 +43,29 @@ function BreathBitePlayer({ drillId, onClose }: { drillId: string; onClose: () =
   const guideUrl = BREATH_BITE_GUIDE_PATH[drillId];
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [done, setDone] = useState(false);
+  const [, startSaving] = useTransition();
 
   useEffect(() => {
     function onMessage(e: MessageEvent) {
       if (!iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
-      if (e.data && typeof e.data === "object" && e.data.tbc) setDone(true);
+      if (!e.data || typeof e.data !== "object" || !e.data.tbc) return;
+      setDone(true);
+      // Logged silently in the background — a failed save doesn't block the
+      // client from closing out; the practice itself already happened.
+      const durationSeconds = e.data.payload?.duration_s;
+      if (typeof durationSeconds === "number") {
+        startSaving(async () => {
+          try {
+            await logBreathBite(drillId, durationSeconds);
+          } catch {
+            // Swallowed by design — see comment above.
+          }
+        });
+      }
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [drillId]);
 
   if (!drill || !guideUrl) return null;
 

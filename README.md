@@ -91,6 +91,12 @@ In the Supabase SQL editor, run, in order:
     `lib/data/breathDrills.ts` (which this never touches). Read-only for everyone signed
     in; only the admin writes to it, through the service-role client, same as video
     uploads.
+13. `supabase/migrations/013_breath_bite_completions.sql` — creates
+    `breath_bite_completions` (drill id, duration, timestamp — nothing else) so a
+    client's own Breath Bites practice (see Features below) is visible to their coach
+    and trackable by the admin. A client can only insert/view their own rows; a coach
+    can view (read-only) their own clients' rows; the admin reads everything through
+    the service-role client.
 
 ### Stripe billing setup
 
@@ -302,11 +308,26 @@ set).
   reuses the MF6 guide file already in `public/breath-guides/`) shown the same
   iframe-plus-postMessage way, via `components/client/BreathBitesShelf.tsx`. Unlike the
   guided drills, these have no "embedded" mode to detect — they always show their own
-  Save/Finish button regardless of how they're opened. **By design, nothing about a
-  client's own Breath Bites practice is stored anywhere or shown to their coach** — it's
-  a private, untracked tool, independent of `ENABLE_GUIDED_BREATH_DRILLS` and of
-  everything else in the app. Turning the flag off removes the shelf; nothing to clean
-  up either way.
+  Save/Finish button regardless of how they're opened. Independent of
+  `ENABLE_GUIDED_BREATH_DRILLS` — turning this flag off just removes the shelf;
+  nothing to clean up either way. Each completion (drill id, duration, timestamp —
+  nothing about how the client actually did, no ratings) is logged via
+  `logBreathBite()` in `app/client/actions.ts` and saved in the background the
+  moment the drill reports finishing, so closing out never blocks on it. From
+  there:
+  - The client's own coach sees a rollup (count, total minutes, a per-drill
+    breakdown) on that client's detail page (`/coach/clients/[id]`) — see the
+    Coach Breath Bites visibility note below.
+  - The admin sees usage across every coach and client on `/admin/breath-bites`
+    — total minutes, total practices, the most-practiced drill, and a stacked
+    bar chart of minutes per drill over time, togglable between day/week/month
+    buckets (week is the default — enough signal without being noisy at a
+    small cohort's volume). Built by hand in SVG, no charting library.
+- **Coach Breath Bites visibility** (`/coach/clients/[id]`) — a card showing that
+  client's own self-serve practice over the last 30 days (`USAGE_WINDOW_DAYS`): total
+  practices, total minutes, and a per-drill breakdown. Reads `breath_bite_completions`
+  the same coach-scoped way as everything else on that page — no service role
+  involved, RLS restricts it to that coach's own clients automatically.
 - **Post-session check** (end of the guided player) — after the last drill/exercise, the
   client rates how comfortable the session felt (1 easy – 5 hard) and taps "Save and
   finish," which marks that schedule entry done (feeding the same `done`/`done_at` the
@@ -347,6 +368,7 @@ set).
   /admin                           Admin area (role-protected): create/deactivate coaches,
                                     reset coach passwords, upload videos for both libraries
     library-actions.ts             Signed-upload-URL server actions (service-role client)
+    /breath-bites                  Platform-wide Breath Bites usage chart (service-role client)
   /coach                           Coach area (role-protected)
     /library                       Strength video library (read-only browse/preview)
     /breath-library                Breath drill video library (read-only browse/preview)
@@ -366,6 +388,7 @@ set).
 /components/client/BreathSessionPlayer.tsx    Builds player items from a breath session
 /components/client/StrengthSessionPlayer.tsx  Builds player items from a strength session
 /components/client/BreathBitesShelf.tsx       Self-serve Breath Bites shelf + its own small player
+/components/admin/BreathBitesChart.tsx        Day/week/month stacked-bar usage chart (hand-rolled SVG)
 /public/breath-guides/*.html        Interactive guided-drill pages (ENABLE_GUIDED_BREATH_DRILLS)
 /public/breath-bites/*.html         Self-serve Breath Bites pages (ENABLE_BREATH_BITES)
 /lib/password.ts                   Generates the one-time passwords shown to coach/admin
@@ -373,6 +396,7 @@ set).
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/data/breathGuides.ts          Drill id → guided-page path map + the feature-flag check
 /lib/data/breathBites.ts           Breath Bite id → page path map + the feature-flag check
+/lib/breathBiteStats.ts            Pure rollup helper for breath_bite_completions rows
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/supabase/admin.ts             Service-role client (server-only; client account creation)

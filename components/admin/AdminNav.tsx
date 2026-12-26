@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/admin", label: "Coaches" },
   { href: "/admin/library", label: "Strength Library" },
   { href: "/admin/breath-library", label: "Breath Library" },
+  { href: "/admin/breath-bites", label: "Breath Bites" },
 ];
 
 export default function AdminNav() {

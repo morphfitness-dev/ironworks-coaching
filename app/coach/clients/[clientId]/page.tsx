@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { phaseInfo } from "@/lib/data/exercises";
+import { drillById } from "@/lib/data/breathDrills";
 import { summarizeClientUsage, todayKey, windowStartKey, USAGE_WINDOW_DAYS, type UsageBlock } from "@/lib/usage";
+import { summarizeBreathBites } from "@/lib/breathBiteStats";
 import type { ScheduleEntry } from "@/lib/types";
 
 export default async function ClientOverviewPage({
@@ -46,7 +48,17 @@ export default async function ClientOverviewPage({
     .eq("client_id", clientId)
     .gte("recorded_at", windowStartKey());
 
+  // breath_bite_completions is timestamptz, not the date-string columns the
+  // other queries filter on above — same window, different cutoff format.
+  const windowStartAt = new Date(Date.now() - USAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const { data: breathBiteRows } = await supabase
+    .from("breath_bite_completions")
+    .select("drill_id, duration_seconds")
+    .eq("client_id", clientId)
+    .gte("completed_at", windowStartAt);
+
   const usage = summarizeClientUsage((scheduleEntries ?? []) as ScheduleEntry[], hrvReadings ?? []);
+  const breathBites = summarizeBreathBites(breathBiteRows ?? []);
   const hasStrengthSessions = (sessions?.length ?? 0) > 0;
   const hasBreathSessions = (breathSessions?.length ?? 0) > 0;
 
@@ -80,6 +92,37 @@ export default async function ClientOverviewPage({
               : "None yet"}
           </span>
         </div>
+      </div>
+
+      <div className="rounded-lg border border-off-white/10 bg-black/20 p-5">
+        <h2 className="font-body text-xs uppercase tracking-wide text-off-white/40">
+          Breath Bites (last {USAGE_WINDOW_DAYS} days)
+        </h2>
+        {!breathBites.count ? (
+          <p className="mt-2 font-body text-sm text-off-white/50">
+            No self-serve practice logged in this window.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 font-mono text-lg text-off-white">
+              {breathBites.count} {breathBites.count === 1 ? "practice" : "practices"} ·{" "}
+              {breathBites.totalMinutes.toFixed(0)} min total
+            </p>
+            <div className="mt-3 flex flex-col gap-1">
+              {breathBites.byDrill.map((d) => (
+                <div
+                  key={d.drillId}
+                  className="flex justify-between font-body text-xs text-off-white/60"
+                >
+                  <span>{drillById(d.drillId)?.name ?? d.drillId}</span>
+                  <span className="font-mono">
+                    {d.count}× · {d.minutes.toFixed(0)} min
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div>
