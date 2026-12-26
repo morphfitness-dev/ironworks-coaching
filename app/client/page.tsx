@@ -8,7 +8,9 @@ import {
   type CustomBreathDrillRow,
 } from "@/lib/data/breathDrills";
 import { BREATH_GUIDE_PATH, guidedBreathDrillsEnabled } from "@/lib/data/breathGuides";
+import { breathBitesEnabled } from "@/lib/data/breathBites";
 import HrvMonitor from "@/components/HrvMonitor";
+import BreathBitesShelf from "@/components/client/BreathBitesShelf";
 import BreathSessionPlayerLauncher from "@/components/client/BreathSessionPlayer";
 import StrengthSessionPlayerLauncher from "@/components/client/StrengthSessionPlayer";
 import {
@@ -121,6 +123,8 @@ export default async function ClientDashboard() {
     <main className="mx-auto max-w-3xl px-4 py-10">
       <h1 className="text-2xl">Your Programme</h1>
       <p className="mt-1 font-body text-off-white/60">Welcome back, {profile.full_name}.</p>
+
+      {breathBitesEnabled() && <BreathBitesShelf />}
 
       <section className="mt-8">
         <h2 className="font-body text-xs uppercase tracking-wide text-off-white/40">

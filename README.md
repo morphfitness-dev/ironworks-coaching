@@ -42,6 +42,9 @@ below):
 - `ENABLE_GUIDED_BREATH_DRILLS` — leave unset (or `false`) to change nothing; set to
   `"true"` to use them in place of a plain video for the 21 drills that have one. No
   database involved either way — flipping it back off fully reverts the behavior.
+- `ENABLE_BREATH_BITES` — leave unset (or `false`) to hide the self-serve "Breath Bites"
+  shelf on the client dashboard; set to `"true"` to show it. Independent of the flag
+  above and of everything else in the app — no database involved either way.
 
 ### 3. Run the database migrations
 
@@ -289,6 +292,21 @@ set).
   lives in `lib/data/breathGuides.ts`; turning the flag off (or deleting the files) fully
   reverts every drill to its previous video/no-video behavior — no migration, no stored
   data, nothing in the database is involved either way.
+- **Breath Bites** (`/client`, behind `ENABLE_BREATH_BITES` — off by default) — a shelf of
+  6 short, self-serve breathing drills (Nose Unblocking, Humming Exhale, Recovery
+  Breathing, Physiological Sigh, Box Breathing, Left-Nostril Breathing) a client can
+  launch any time on their own, with no coach scheduling involved — meant to give the
+  client some independence between sessions, not to replace what the coach assigns.
+  Ported from the same pre-alpha build as the guided drills above, each is a small
+  self-contained static page (`public/breath-bites/*.html`; Left-Nostril Breathing
+  reuses the MF6 guide file already in `public/breath-guides/`) shown the same
+  iframe-plus-postMessage way, via `components/client/BreathBitesShelf.tsx`. Unlike the
+  guided drills, these have no "embedded" mode to detect — they always show their own
+  Save/Finish button regardless of how they're opened. **By design, nothing about a
+  client's own Breath Bites practice is stored anywhere or shown to their coach** — it's
+  a private, untracked tool, independent of `ENABLE_GUIDED_BREATH_DRILLS` and of
+  everything else in the app. Turning the flag off removes the shelf; nothing to clean
+  up either way.
 - **Post-session check** (end of the guided player) — after the last drill/exercise, the
   client rates how comfortable the session felt (1 easy – 5 hard) and taps "Save and
   finish," which marks that schedule entry done (feeding the same `done`/`done_at` the
@@ -347,11 +365,14 @@ set).
 /components/client/SessionPlayer.tsx          Shared full-screen guided-session video player
 /components/client/BreathSessionPlayer.tsx    Builds player items from a breath session
 /components/client/StrengthSessionPlayer.tsx  Builds player items from a strength session
+/components/client/BreathBitesShelf.tsx       Self-serve Breath Bites shelf + its own small player
 /public/breath-guides/*.html        Interactive guided-drill pages (ENABLE_GUIDED_BREATH_DRILLS)
+/public/breath-bites/*.html         Self-serve Breath Bites pages (ENABLE_BREATH_BITES)
 /lib/password.ts                   Generates the one-time passwords shown to coach/admin
 /lib/data/exercises.ts             Static strength exercise/category/phase taxonomy
 /lib/data/breathDrills.ts          Static breath drill/pillar taxonomy
 /lib/data/breathGuides.ts          Drill id → guided-page path map + the feature-flag check
+/lib/data/breathBites.ts           Breath Bite id → page path map + the feature-flag check
 /lib/hrv.ts                        BLE heart-rate parsing + RMSSD calculation
 /lib/supabase                      Browser, server, and middleware Supabase clients
 /lib/supabase/admin.ts             Service-role client (server-only; client account creation)

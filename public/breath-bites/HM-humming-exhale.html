@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Humming Exhale</title>
+<style>
+  :root{--teal:#12BFA8;--forest:#0A1F1C;--panel:#0F2926;--border:#1D3D38;--text:#E8F5F3;--muted:#7AB3AC;--amber:#F59E0B;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--forest);color:var(--text);font-family:'DM Sans',Arial,sans-serif;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;}
+  h1{font-family:'Playfair Display',Georgia,serif;font-size:1.4rem;color:var(--teal);margin-bottom:8px;}
+  .sub{color:var(--muted);font-size:0.85rem;max-width:380px;margin:0 auto 20px;line-height:1.5;}
+  .big{font-family:'Playfair Display',serif;font-size:4.5rem;color:var(--teal);line-height:1;}
+  .big-label{color:var(--muted);font-size:0.82rem;margin-top:4px;margin-bottom:16px;}
+  .phase-label{font-size:1rem;font-weight:700;color:var(--amber);margin-bottom:8px;letter-spacing:.05em;}
+  .hint{font-size:0.82rem;color:var(--muted);max-width:300px;margin:0 auto 16px;}
+  .btn{padding:12px 28px;border-radius:10px;border:none;font-size:0.95rem;font-weight:700;cursor:pointer;transition:.15s;}
+  .btn-primary{background:var(--teal);color:var(--forest);}
+  .btn-primary:hover{background:#0D9B8A;}
+  .btn-outline{background:none;border:1.5px solid var(--border);color:var(--muted);}
+  .btn-outline:hover{border-color:var(--teal);color:var(--teal);}
+  .btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+  .progress{font-size:0.82rem;color:var(--muted);margin-bottom:8px;}
+  .result-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;max-width:340px;margin:0 auto 20px;}
+  .result-val{font-family:'Playfair Display',serif;font-size:2.8rem;color:var(--teal);}
+  .result-sub{font-size:0.82rem;color:var(--muted);margin-top:4px;}
+  .result-note{font-size:0.85rem;color:var(--text);margin-top:12px;line-height:1.5;}
+  .opts{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+  .opt-btn{padding:8px 18px;border-radius:999px;border:1.5px solid var(--border);background:none;color:var(--muted);font-size:0.9rem;cursor:pointer;}
+  .opt-btn.active{background:var(--teal);border-color:var(--teal);color:var(--forest);font-weight:700;}
+  .hum-ring{width:120px;height:120px;border-radius:50%;border:3px solid var(--border);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
+  .hum-fill{position:absolute;bottom:0;left:0;width:100%;background:rgba(18,191,168,.18);transition:height .4s linear;}
+  .hum-label{position:relative;z-index:1;font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--teal);}
+</style>
+</head>
+<body>
+
+<div id="phase-intro">
+  <h1>Humming Exhale</h1>
+  <p class="sub">Hum gently on every exhale — raises nitric oxide in the sinuses, calms the nervous system, and helps drain congestion.</p>
+  <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">How many breaths?</p>
+  <div class="opts">
+    <button class="opt-btn" data-n="5" onclick="setOpt(5)">5 breaths</button>
+    <button class="opt-btn active" data-n="10" onclick="setOpt(10)">10 breaths</button>
+    <button class="opt-btn" data-n="15" onclick="setOpt(15)">15 breaths</button>
+  </div>
+  <button class="btn btn-primary" onclick="startDrill()">Start →</button>
+</div>
+
+<div id="phase-drill" style="display:none;">
+  <div class="progress" id="prog"></div>
+  <div class="phase-label" id="phase-lbl">—</div>
+  <div class="hum-ring">
+    <div class="hum-fill" id="hum-fill" style="height:0%"></div>
+    <span class="hum-label" id="counter">—</span>
+  </div>
+  <div class="big-label" id="counter-lbl">seconds</div>
+  <p class="hint" id="hint"></p>
+  <div class="btn-row" style="margin-top:8px;">
+    <button class="btn btn-outline" onclick="endEarly()">End early</button>
+  </div>
+</div>
+
+<div id="phase-done" style="display:none;">
+  <h1>✓ Done</h1>
+  <div class="result-box">
+    <div class="result-val" id="res-reps">—</div>
+    <div class="result-sub">breaths completed</div>
+    <div class="result-note">Nitric oxide peaks immediately after humming. Notice the warmth or tingling in your face and sinuses.</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="sendResult()">Save &amp; continue</button>
+    <button class="btn btn-outline" onclick="restart()">Go again</button>
+  </div>
+</div>
+
+<script>
+let totalReps = 10, doneReps = 0;
+let raf = 0, lastTime = 0, phaseEl = 0, startTime = 0;
+let phase = 'in'; // 'in' or 'hum'
+
+const IN_DUR = 3, HUM_DUR = 6;
+
+function setOpt(n){
+  totalReps = n;
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', +b.dataset.n === n));
+}
+
+function startDrill(){
+  doneReps = 0; phaseEl = 0; phase = 'in';
+  startTime = Date.now();
+  document.getElementById('phase-intro').style.display = 'none';
+  document.getElementById('phase-drill').style.display = '';
+  enterPhase();
+  lastTime = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function enterPhase(){
+  document.getElementById('prog').textContent = `Breath ${doneReps + 1} of ${totalReps}`;
+  if(phase === 'in'){
+    document.getElementById('phase-lbl').textContent = 'Breathe in';
+    document.getElementById('hint').textContent = 'Slow, quiet nasal breath';
+    document.getElementById('counter-lbl').textContent = 'seconds';
+    document.getElementById('hum-fill').style.height = '0%';
+  } else {
+    document.getElementById('phase-lbl').textContent = 'Hmmm…';
+    document.getElementById('hint').textContent = 'Lips together, teeth slightly apart — feel the vibration in your face';
+    document.getElementById('counter-lbl').textContent = 'seconds';
+  }
+}
+
+function frame(now){
+  const dt = Math.min(0.25,(now - lastTime)/1000); lastTime = now;
+  phaseEl += dt;
+  const dur = phase === 'in' ? IN_DUR : HUM_DUR;
+  const rem = Math.max(0, Math.ceil(dur - phaseEl));
+  document.getElementById('counter').textContent = rem;
+  if(phase === 'hum'){
+    const pct = Math.min(100, (phaseEl / HUM_DUR) * 100);
+    document.getElementById('hum-fill').style.height = pct + '%';
+  }
+  if(phaseEl >= dur){ nextPhase(); }
+  if(raf) raf = requestAnimationFrame(frame);
+}
+
+function nextPhase(){
+  phaseEl = 0;
+  if(phase === 'in'){
+    phase = 'hum';
+  } else {
+    doneReps++;
+    if(doneReps >= totalReps){ finish(); return; }
+    phase = 'in';
+  }
+  enterPhase();
+}
+
+function finish(){
+  cancelAnimationFrame(raf); raf = 0;
+  document.getElementById('phase-drill').style.display = 'none';
+  document.getElementById('phase-done').style.display = '';
+  document.getElementById('res-reps').textContent = doneReps;
+}
+
+function endEarly(){
+  cancelAnimationFrame(raf); raf = 0;
+  finish();
+}
+
+function restart(){
+  document.getElementById('phase-done').style.display = 'none';
+  document.getElementById('phase-intro').style.display = '';
+}
+
+function sendResult(){
+  const duration_s = Math.round((Date.now() - startTime) / 1000);
+  window.parent.postMessage({ tbc: true, payload: {
+    drill_id: 'HM', reps_completed: doneReps, duration_s, completed: true
+  }}, '*');
+}
+</script>
+</body>
+</html>

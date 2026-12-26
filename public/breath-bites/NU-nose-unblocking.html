@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nose Unblocking</title>
+<style>
+  :root{--teal:#12BFA8;--forest:#0A1F1C;--panel:#0F2926;--border:#1D3D38;--text:#E8F5F3;--muted:#7AB3AC;--amber:#F59E0B;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--forest);color:var(--text);font-family:'DM Sans',Arial,sans-serif;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;}
+  h1{font-family:'Playfair Display',Georgia,serif;font-size:1.4rem;color:var(--teal);margin-bottom:8px;}
+  .sub{color:var(--muted);font-size:0.85rem;max-width:380px;margin:0 auto 20px;line-height:1.5;}
+  .big{font-family:'Playfair Display',serif;font-size:4.5rem;color:var(--teal);line-height:1;}
+  .big-label{color:var(--muted);font-size:0.82rem;margin-top:4px;margin-bottom:16px;}
+  .phase-label{font-size:1rem;font-weight:700;color:var(--amber);margin-bottom:8px;letter-spacing:.05em;}
+  .hint{font-size:0.82rem;color:var(--muted);max-width:300px;margin:0 auto 16px;}
+  .btn{padding:12px 28px;border-radius:10px;border:none;font-size:0.95rem;font-weight:700;cursor:pointer;transition:.15s;}
+  .btn-primary{background:var(--teal);color:var(--forest);}
+  .btn-primary:hover{background:#0D9B8A;}
+  .btn-outline{background:none;border:1.5px solid var(--border);color:var(--muted);}
+  .btn-outline:hover{border-color:var(--teal);color:var(--teal);}
+  .btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+  .progress{font-size:0.82rem;color:var(--muted);margin-bottom:8px;}
+  .tap-btn{margin:12px auto;display:block;padding:16px 36px;border-radius:12px;background:var(--amber);border:none;color:var(--forest);font-size:1rem;font-weight:700;cursor:pointer;min-width:200px;}
+  .result-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;max-width:340px;margin:0 auto 20px;}
+  .result-val{font-family:'Playfair Display',serif;font-size:2.8rem;color:var(--teal);}
+  .result-sub{font-size:0.82rem;color:var(--muted);margin-top:4px;}
+  .result-note{font-size:0.85rem;color:var(--text);margin-top:12px;line-height:1.5;}
+  .safety-box{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:14px 16px;font-size:0.82rem;color:var(--muted);max-width:380px;margin:0 auto 20px;text-align:left;line-height:1.6;}
+  .safety-box b{color:var(--amber);}
+  .opts{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+  .opt-btn{padding:8px 18px;border-radius:999px;border:1.5px solid var(--border);background:none;color:var(--muted);font-size:0.9rem;cursor:pointer;}
+  .opt-btn.active{background:var(--teal);border-color:var(--teal);color:var(--forest);font-weight:700;}
+</style>
+</head>
+<body>
+
+<div id="phase-intro">
+  <h1>Nose Unblocking</h1>
+  <p class="sub">Small hold with gentle head movement — opens a blocked nose in 1–3 rounds using CO₂ buildup.</p>
+  <div class="safety-box"><b>Skip if:</b> pregnant, uncontrolled high blood pressure, past heart attack or stroke, aneurysm, arrhythmia, kidney disease, epilepsy, panic disorder, or on heart/blood-pressure medication. Never do breath holds in or near water or while driving.</div>
+  <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">How many rounds?</p>
+  <div class="opts">
+    <button class="opt-btn" data-n="1" onclick="setOpt(1)">1 round</button>
+    <button class="opt-btn active" data-n="3" onclick="setOpt(3)">3 rounds</button>
+  </div>
+  <button class="btn btn-primary" onclick="startDrill()">Start →</button>
+</div>
+
+<div id="phase-drill" style="display:none;">
+  <div class="progress" id="prog"></div>
+  <div class="phase-label" id="phase-lbl">—</div>
+  <div class="big" id="counter">—</div>
+  <div class="big-label" id="counter-lbl">seconds</div>
+  <p class="hint" id="hint"></p>
+  <button class="tap-btn" id="tap-btn" style="display:none;" onclick="tapRelease()">Release &amp; breathe</button>
+  <div class="btn-row" style="margin-top:8px;">
+    <button class="btn btn-outline" onclick="endEarly()" id="end-btn">End early</button>
+  </div>
+</div>
+
+<div id="phase-done" style="display:none;">
+  <h1>✓ Done</h1>
+  <div class="result-box">
+    <div class="result-val" id="res-holds">—</div>
+    <div class="result-sub">rounds completed</div>
+    <div class="result-note" id="res-note"></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="sendResult()">Save &amp; continue</button>
+    <button class="btn btn-outline" onclick="restart()">Go again</button>
+  </div>
+</div>
+
+<script>
+let totalRounds = 3, currentRound = 0, longestHold = 0;
+let phase = 'idle', phaseTimer = 0, holdStart = 0;
+let raf = 0, lastTime = 0, startTime = 0;
+
+function setOpt(n){
+  totalRounds = n;
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', +b.dataset.n === n));
+}
+
+const PHASES = [
+  { id:'in',   dur:2.5, label:'Small breath in',   hint:'Through the nose — about half a normal breath', counter:true },
+  { id:'out',  dur:3,   label:'Small breath out',  hint:'Soft and quiet', counter:true },
+  { id:'hold', dur:null,label:'Pinch and hold',    hint:'Nod your head gently up and down', counter:false, tap:true },
+  { id:'rest', dur:45,  label:'Release — breathe calmly', hint:'In through the nose. Keep the first breaths small and quiet.', counter:true },
+];
+const PHASES_LAST = [
+  { id:'in',   dur:2.5, label:'Small breath in',   hint:'Through the nose — about half a normal breath', counter:true },
+  { id:'out',  dur:3,   label:'Small breath out',  hint:'Soft and quiet', counter:true },
+  { id:'hold', dur:null,label:'Pinch and hold',    hint:'Nod your head gently up and down', counter:false, tap:true },
+  { id:'rest', dur:30,  label:'Release — breathe calmly', hint:'In through the nose. Keep the first breaths small and quiet.', counter:true },
+];
+
+let phaseIdx = 0, phaseEl = 0, phases = [];
+
+function buildPhases(){
+  phases = [];
+  for(let r = 1; r <= totalRounds; r++){
+    const set = r < totalRounds ? PHASES : PHASES_LAST;
+    set.forEach(p => phases.push({...p, round:r}));
+  }
+}
+
+function startDrill(){
+  buildPhases();
+  currentRound = 0; longestHold = 0; phaseIdx = 0; phaseEl = 0;
+  startTime = Date.now();
+  document.getElementById('phase-intro').style.display = 'none';
+  document.getElementById('phase-drill').style.display = '';
+  enterPhase();
+  lastTime = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function enterPhase(){
+  const p = phases[phaseIdx];
+  currentRound = p.round;
+  document.getElementById('prog').textContent = `Round ${p.round} of ${totalRounds}`;
+  document.getElementById('phase-lbl').textContent = p.label;
+  document.getElementById('hint').textContent = p.hint;
+  document.getElementById('tap-btn').style.display = p.tap ? '' : 'none';
+  document.getElementById('counter-lbl').textContent = 'seconds';
+  if(p.id === 'hold') holdStart = performance.now();
+}
+
+function frame(now){
+  const dt = Math.min(0.25,(now - lastTime)/1000); lastTime = now;
+  phaseEl += dt;
+  const p = phases[phaseIdx];
+  if(p.counter){
+    const rem = Math.max(0, Math.ceil((p.dur||0) - phaseEl));
+    document.getElementById('counter').textContent = rem;
+  } else {
+    document.getElementById('counter').textContent = Math.floor(phaseEl);
+  }
+  if(p.id !== 'hold' && phaseEl >= p.dur){ nextPhase(); }
+  if(phaseIdx < phases.length) raf = requestAnimationFrame(frame);
+}
+
+function tapRelease(){
+  const holdSecs = (performance.now() - holdStart) / 1000;
+  longestHold = Math.max(longestHold, holdSecs);
+  nextPhase();
+}
+
+function nextPhase(){
+  phaseEl = 0; phaseIdx++;
+  if(phaseIdx >= phases.length){ finish(); return; }
+  enterPhase();
+}
+
+function finish(){
+  cancelAnimationFrame(raf);
+  document.getElementById('phase-drill').style.display = 'none';
+  document.getElementById('phase-done').style.display = '';
+  document.getElementById('res-holds').textContent = totalRounds;
+  document.getElementById('res-note').textContent = longestHold > 0
+    ? `Longest hold: ${Math.round(longestHold)} s. Rate your nose now — it should feel clearer.`
+    : 'Rate your nose now — it should feel clearer.';
+}
+
+function endEarly(){
+  cancelAnimationFrame(raf);
+  finish();
+}
+
+function restart(){
+  document.getElementById('phase-done').style.display = 'none';
+  document.getElementById('phase-intro').style.display = '';
+}
+
+function sendResult(){
+  const duration_s = Math.round((Date.now() - startTime) / 1000);
+  window.parent.postMessage({ tbc: true, payload: {
+    drill_id: 'NU', sets_completed: totalRounds, longest_hold_s: Math.round(longestHold),
+    duration_s, completed: true
+  }}, '*');
+}
+</script>
+</body>
+</html>

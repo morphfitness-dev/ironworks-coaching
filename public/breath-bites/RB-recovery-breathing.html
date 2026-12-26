@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recovery Breathing</title>
+<style>
+  :root{--teal:#12BFA8;--forest:#0A1F1C;--panel:#0F2926;--border:#1D3D38;--text:#E8F5F3;--muted:#7AB3AC;--amber:#F59E0B;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--forest);color:var(--text);font-family:'DM Sans',Arial,sans-serif;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;}
+  h1{font-family:'Playfair Display',Georgia,serif;font-size:1.4rem;color:var(--teal);margin-bottom:8px;}
+  .sub{color:var(--muted);font-size:0.85rem;max-width:380px;margin:0 auto 20px;line-height:1.5;}
+  .big{font-family:'Playfair Display',serif;font-size:4.5rem;color:var(--teal);line-height:1;}
+  .big-label{color:var(--muted);font-size:0.82rem;margin-top:4px;margin-bottom:16px;}
+  .phase-label{font-size:1rem;font-weight:700;color:var(--amber);margin-bottom:8px;letter-spacing:.05em;}
+  .hint{font-size:0.82rem;color:var(--muted);max-width:300px;margin:0 auto 16px;}
+  .btn{padding:12px 28px;border-radius:10px;border:none;font-size:0.95rem;font-weight:700;cursor:pointer;transition:.15s;}
+  .btn-primary{background:var(--teal);color:var(--forest);}
+  .btn-primary:hover{background:#0D9B8A;}
+  .btn-outline{background:none;border:1.5px solid var(--border);color:var(--muted);}
+  .btn-outline:hover{border-color:var(--teal);color:var(--teal);}
+  .btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+  .progress{font-size:0.82rem;color:var(--muted);margin-bottom:8px;}
+  .result-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px 28px;max-width:340px;margin:0 auto 20px;}
+  .result-val{font-family:'Playfair Display',serif;font-size:2.8rem;color:var(--teal);}
+  .result-sub{font-size:0.82rem;color:var(--muted);margin-top:4px;}
+  .result-note{font-size:0.85rem;color:var(--text);margin-top:12px;line-height:1.5;}
+  .opts{display:flex;gap:8px;justify-content:center;margin-bottom:20px;flex-wrap:wrap;}
+  .opt-btn{padding:8px 18px;border-radius:999px;border:1.5px solid var(--border);background:none;color:var(--muted);font-size:0.9rem;cursor:pointer;}
+  .opt-btn.active{background:var(--teal);border-color:var(--teal);color:var(--forest);font-weight:700;}
+
+  /* Breath arc animation */
+  .arc-wrap{position:relative;width:140px;height:140px;margin:0 auto 8px;}
+  .arc-svg{position:absolute;top:0;left:0;transform:rotate(-90deg);}
+  .arc-track{fill:none;stroke:var(--border);stroke-width:8;}
+  .arc-prog{fill:none;stroke:var(--teal);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .35s linear;}
+  .arc-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .arc-num{font-family:'Playfair Display',serif;font-size:2.6rem;color:var(--teal);line-height:1;}
+  .arc-unit{font-size:0.75rem;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div id="phase-intro">
+  <h1>Recovery Breathing</h1>
+  <p class="sub">Long, slow nasal exhales — downregulates the nervous system and clears post-exercise or post-stress over-breathing.</p>
+  <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;">How long?</p>
+  <div class="opts">
+    <button class="opt-btn" data-m="2" onclick="setOpt(2)">2 min</button>
+    <button class="opt-btn active" data-m="5" onclick="setOpt(5)">5 min</button>
+    <button class="opt-btn" data-m="10" onclick="setOpt(10)">10 min</button>
+  </div>
+  <button class="btn btn-primary" onclick="startDrill()">Start →</button>
+</div>
+
+<div id="phase-drill" style="display:none;">
+  <div class="progress" id="prog"></div>
+  <div class="phase-label" id="phase-lbl">—</div>
+  <div class="arc-wrap">
+    <svg class="arc-svg" width="140" height="140" viewBox="0 0 140 140">
+      <circle class="arc-track" cx="70" cy="70" r="58"/>
+      <circle class="arc-prog" id="arc" cx="70" cy="70" r="58" stroke-dasharray="364.4" stroke-dashoffset="364.4"/>
+    </svg>
+    <div class="arc-center">
+      <span class="arc-num" id="counter">—</span>
+      <span class="arc-unit" id="counter-unit">sec</span>
+    </div>
+  </div>
+  <p class="hint" id="hint"></p>
+  <div class="btn-row" style="margin-top:16px;">
+    <button class="btn btn-outline" onclick="endEarly()">End early</button>
+  </div>
+</div>
+
+<div id="phase-done" style="display:none;">
+  <h1>✓ Done</h1>
+  <div class="result-box">
+    <div class="result-val" id="res-time">—</div>
+    <div class="result-sub">minutes completed</div>
+    <div class="result-note" id="res-note">Breathing should feel slower and easier than when you started.</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="sendResult()">Save &amp; continue</button>
+    <button class="btn btn-outline" onclick="restart()">Go again</button>
+  </div>
+</div>
+
+<script>
+const CIRC = 364.4; // 2π × 58
+let totalSecs = 300, elapsed = 0;
+let raf = 0, lastTime = 0, startTime = 0;
+let phaseEl = 0, phase = 'in';
+
+// Pattern: 4s in, 7s out — slow parasympathetic pace
+const IN_DUR = 4, OUT_DUR = 7;
+
+function setOpt(m){
+  totalSecs = m * 60;
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.toggle('active', +b.dataset.m === m));
+}
+
+function startDrill(){
+  elapsed = 0; phaseEl = 0; phase = 'in';
+  startTime = Date.now();
+  document.getElementById('phase-intro').style.display = 'none';
+  document.getElementById('phase-drill').style.display = '';
+  enterPhase();
+  lastTime = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+
+function enterPhase(){
+  const remaining = Math.max(0, totalSecs - elapsed);
+  const mins = Math.floor(remaining / 60), secs = Math.floor(remaining % 60);
+  document.getElementById('prog').textContent = `${mins}:${String(secs).padStart(2,'0')} remaining`;
+  if(phase === 'in'){
+    document.getElementById('phase-lbl').textContent = 'Breathe in';
+    document.getElementById('hint').textContent = 'Slow and quiet — through the nose, let the belly rise first';
+    document.getElementById('counter-unit').textContent = 'sec';
+  } else {
+    document.getElementById('phase-lbl').textContent = 'Breathe out';
+    document.getElementById('hint').textContent = 'Longer than the in-breath — let the air drift out gently through the nose';
+    document.getElementById('counter-unit').textContent = 'sec';
+  }
+}
+
+function frame(now){
+  const dt = Math.min(0.25, (now - lastTime)/1000); lastTime = now;
+  phaseEl += dt; elapsed += dt;
+  const dur = phase === 'in' ? IN_DUR : OUT_DUR;
+  const rem = Math.max(0, Math.ceil(dur - phaseEl));
+  document.getElementById('counter').textContent = rem;
+  // arc shows phase progress
+  const pct = Math.min(1, phaseEl / dur);
+  document.getElementById('arc').style.strokeDashoffset = CIRC * (1 - pct);
+  // update time remaining in progress label (avoid re-calling enterPhase fully)
+  const remaining = Math.max(0, totalSecs - elapsed);
+  const mins = Math.floor(remaining / 60), secs = Math.floor(remaining % 60);
+  document.getElementById('prog').textContent = `${mins}:${String(secs).padStart(2,'0')} remaining`;
+  if(phaseEl >= dur){ nextPhase(); }
+  if(elapsed < totalSecs && raf) raf = requestAnimationFrame(frame);
+  else if(elapsed >= totalSecs){ finish(); }
+}
+
+function nextPhase(){
+  phaseEl = 0;
+  phase = phase === 'in' ? 'out' : 'in';
+  enterPhase();
+}
+
+function finish(){
+  cancelAnimationFrame(raf); raf = 0;
+  document.getElementById('phase-drill').style.display = 'none';
+  document.getElementById('phase-done').style.display = '';
+  const mins = (elapsed / 60).toFixed(1);
+  document.getElementById('res-time').textContent = mins;
+}
+
+function endEarly(){
+  cancelAnimationFrame(raf); raf = 0;
+  finish();
+}
+
+function restart(){
+  document.getElementById('phase-done').style.display = 'none';
+  document.getElementById('phase-intro').style.display = '';
+}
+
+function sendResult(){
+  const duration_s = Math.round((Date.now() - startTime) / 1000);
+  window.parent.postMessage({ tbc: true, payload: {
+    drill_id: 'RB', duration_s, completed: true
+  }}, '*');
+}
+</script>
+</body>
+</html>

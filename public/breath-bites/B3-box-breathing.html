@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Box Breathing</title>
+<style>
+  :root { --teal:#12BFA8; --forest:#0A1F1C; --panel:#0F2926; --border:#1D3D38; --text:#E8F5F3; --muted:#7AB3AC; --amber:#F59E0B; --purple:#A78BFA; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--forest); color:var(--text); font-family:'DM Sans',Arial,sans-serif; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
+  h1 { font-family:'Playfair Display',Georgia,serif; font-size:1.4rem; color:var(--teal); margin-bottom:8px; }
+  .sub { color:var(--muted); font-size:0.85rem; max-width:380px; margin:0 auto 20px; line-height:1.5; }
+  .big { font-family:'Playfair Display',serif; font-size:4.5rem; color:var(--teal); line-height:1; }
+  .big-label { color:var(--muted); font-size:0.82rem; margin-top:4px; margin-bottom:16px; }
+  .phase-label { font-size:1rem; font-weight:700; color:var(--amber); margin-bottom:8px; letter-spacing:.05em; }
+  .hint { font-size:0.82rem; color:var(--muted); max-width:300px; margin:0 auto 16px; }
+  .btn { padding:12px 28px; border-radius:10px; border:none; font-size:0.95rem; font-weight:700; cursor:pointer; transition:.15s; }
+  .btn-primary { background:var(--teal); color:var(--forest); }
+  .btn-primary:hover { background:#0D9B8A; }
+  .btn-outline { background:none; border:1.5px solid var(--border); color:var(--muted); }
+  .btn-outline:hover { border-color:var(--teal); color:var(--teal); }
+  .btn-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .progress { font-size:0.82rem; color:var(--muted); margin-bottom:8px; }
+  .result-box { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px 28px; max-width:340px; margin:0 auto 20px; }
+  .result-val { font-family:'Playfair Display',serif; font-size:2.8rem; color:var(--teal); }
+  .result-sub { font-size:0.82rem; color:var(--muted); margin-top:4px; }
+  .result-note { font-size:0.85rem; color:var(--text); margin-top:12px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="phase-intro">
+  <h1>Box Breathing</h1>
+  <p class="sub">Four equal phases: inhale, hold, exhale, hold. Highly effective for acute stress regulation.</p>
+  <button class="btn btn-primary" onclick="startDrill()">Start →</button>
+</div>
+<div id="phase-drill" style="display:none;">
+  <div class="progress" id="prog">Round 1 of 8</div>
+  <div class="phase-label" id="phase-lbl">—</div>
+  <div class="big" id="counter">—</div>
+  <div class="big-label">seconds</div>
+  <p class="hint" id="hint"></p>
+  <button class="btn btn-outline" onclick="stopEarly()">End Early</button>
+</div>
+<div id="phase-done" style="display:none;">
+  <h1>Complete</h1>
+  <div class="result-box">
+    <div class="result-val" id="result-val">—</div>
+    <div class="result-sub">boxes completed</div>
+    <div class="result-note">Box breathing recalibrates the autonomic nervous system.</div>
+  </div>
+  <button class="btn btn-primary" onclick="sendResult()">Save &amp; Finish →</button>
+</div>
+<script>
+const PHASES=[{label:"INHALE",hint:"Breathe in slowly through the nose",dur:4,color:"var(--teal)"},{label:"HOLD",hint:"Hold — chest and belly still",dur:4,color:"var(--amber)"},{label:"EXHALE",hint:"Breathe out slowly and completely",dur:4,color:"var(--purple)"},{label:"HOLD",hint:"Hold empty — stay relaxed",dur:4,color:"var(--amber)"}];
+const CYCLES=8;
+let round=0,phaseIdx=0,counter=0,interval=null,startTime=0,sets=0;
+function startDrill(){document.getElementById('phase-intro').style.display='none';document.getElementById('phase-drill').style.display='';startTime=Date.now();beginPhase();}
+function beginPhase(){const p=PHASES[phaseIdx];counter=p.dur;document.getElementById('phase-lbl').textContent=p.label;document.getElementById('phase-lbl').style.color=p.color;document.getElementById('counter').textContent=counter;document.getElementById('hint').textContent=p.hint;document.getElementById('prog').textContent='Round '+(round+1)+' of '+CYCLES;clearInterval(interval);interval=setInterval(tick,1000);}
+function tick(){counter--;document.getElementById('counter').textContent=counter;if(counter<=0){clearInterval(interval);phaseIdx++;if(phaseIdx>=PHASES.length){phaseIdx=0;round++;sets++;if(round>=CYCLES){finish();return;}}beginPhase();}}
+function stopEarly(){clearInterval(interval);finish();}
+function finish(){clearInterval(interval);document.getElementById('phase-drill').style.display='none';document.getElementById('phase-done').style.display='';document.getElementById('result-val').textContent=sets+' / '+CYCLES;}
+function sendResult(){const duration_s=Math.round((Date.now()-startTime)/1000);window.parent.postMessage({tbc:true,payload:{drill_id:'B3',sets_completed:sets,duration_s,completed:true}}, '*');}
+</script>
+</body>
+</html>
